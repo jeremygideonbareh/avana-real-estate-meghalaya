@@ -13,9 +13,12 @@ import {
 } from "./data.js";
 import {
   initPreloader,
+  initGlobalScrollProgress,
   initSmoothScrollAndHero,
   initEditorialReveal,
   initTrendingHorizontalScroll,
+  initPropertyStoryShowcase,
+  initSectionChoreography,
   scrollToTarget,
   refreshScrollTriggers
 } from "./hero-scroll.js";
@@ -711,10 +714,38 @@ document.addEventListener("DOMContentLoaded", () => {
   initNavigationAndModals();
 
   initPreloader(() => {
+    initGlobalScrollProgress();
     initSmoothScrollAndHero();
     initEditorialReveal();
     initTrendingHorizontalScroll();
-    initShillong3D();
+    const shillong3D = initShillong3D();
+    initPropertyStoryShowcase({
+      onInspectProperty: (propId) => openPropertyModal(propId),
+      onFilterShowcase: (filterType, filterVal) => {
+        state.searchQuery = "";
+        const sInput = document.getElementById("property-search-input");
+        if (sInput) sInput.value = "";
+
+        if (filterType === "loc") {
+          state.activeLocation = filterVal;
+          state.activeCategory = "all";
+          ViewTracker.recordLocationView(filterVal);
+          updateLiveViewCounters();
+        } else {
+          state.activeLocation = "all";
+          state.activeCategory = filterVal || "all";
+        }
+        document
+          .querySelectorAll("[data-cat]")
+          .forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-cat") === state.activeCategory));
+        renderLocationChips();
+        renderProperties();
+        refreshScrollTriggers();
+        scrollToTarget("#properties");
+      },
+      onOrbitProgress: (progress) => shillong3D?.setProgress(progress)
+    });
+    initSectionChoreography();
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => refreshScrollTriggers());

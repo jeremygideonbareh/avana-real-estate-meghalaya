@@ -53,8 +53,8 @@
       rel="preload"
       as="image"
       href="./assets/generated/hero-house-cutout.webp"
-      imagesrcset="./assets/generated/hero-house-cutout-sm.webp 820w, ./assets/generated/hero-house-cutout.webp 1600w"
-      imagesizes="(max-width: 767px) 174vw, 1440px"
+      imagesrcset="./assets/generated/hero-house-cutout-sm.webp 840w, ./assets/generated/hero-house-cutout.webp 1600w"
+      imagesizes="(max-width: 767px) 126vw, 1340px"
       fetchpriority="high"
     />
 
@@ -88,6 +88,8 @@
       </div>
     </div>
 
+    <div id="scroll-progress-bar" class="scroll-progress-bar" aria-hidden="true"></div>
+
     <!-- Floating Island Navigation -->
     <header id="site-header" class="site-header">
       <div class="header-inner">
@@ -99,8 +101,8 @@
 
         <nav class="nav-links" aria-label="Primary navigation">
           <a href="#trending" class="nav-link" data-scroll-to="#trending">Trending Areas</a>
+          <a href="#showcase" class="nav-link" data-scroll-to="#showcase">Collection</a>
           <a href="#properties" class="nav-link" data-scroll-to="#properties">Properties</a>
-          <a href="#villa-3d" class="nav-link" data-scroll-to="#villa-3d">3D Residence</a>
           <a href="#concierge" class="nav-link" data-scroll-to="#concierge">Concierge</a>
         </nav>
 
@@ -138,8 +140,8 @@
     <!-- Fullscreen Mobile Menu -->
     <div id="mobile-menu" class="mobile-menu" aria-label="Mobile navigation">
       <a href="#trending" class="mobile-menu-link" data-scroll-to="#trending">Trending Areas</a>
+      <a href="#showcase" class="mobile-menu-link" data-scroll-to="#showcase">Property Collection</a>
       <a href="#properties" class="mobile-menu-link" data-scroll-to="#properties">Verified Properties</a>
-      <a href="#villa-3d" class="mobile-menu-link" data-scroll-to="#villa-3d">3D Shillong Villa</a>
       <a href="#concierge" class="mobile-menu-link" data-scroll-to="#concierge">WhatsApp Concierge</a>
       <div style="margin-top:2rem;">
         <a
@@ -193,7 +195,7 @@
                   alt="Authentic Shillong Assam-type heritage residence with pitched red roof and timber framing"
                   class="hero-house-img"
                   width="1600"
-                  height="659"
+                  height="828"
                   fetchpriority="high"
                   decoding="async"
                   data-hero-preload
@@ -342,54 +344,253 @@
       </section>
 
       <!-- ================================================================
-           4. PHOTOREALISTIC BLENDER CYCLES SHILLONG HERITAGE HOUSE (DAY / NIGHT VOLUMETRIC RAYS)
+           4. AVANA PROPERTY COLLECTION STORY (GSAP SCROLL + 3D HERITAGE ORBIT)
            ================================================================ -->
-      <section id="villa-3d" class="villa-3d-section" aria-label="Photorealistic 3D Shillong Heritage Residence">
-        <div id="villa-3d-stage" class="villa-3d-stage" data-mood="day">
-          <canvas id="shillong-3d-canvas"></canvas>
+      <section id="showcase" class="showcase-section" aria-label="Avana Real Estate Shillong Property Collection Showcase">
+        <div class="showcase-runway">
+          <div id="villa-3d-stage" class="showcase-stage" data-mood="day">
+            <div class="showcase-portal">
+              <canvas id="shillong-3d-canvas"></canvas>
+              <div class="showcase-scrim" aria-hidden="true"></div>
 
-          <div class="villa-3d-hud">
-            <div class="villa-3d-top">
-              <div class="villa-3d-badge-card">
-                <span class="eyebrow-pill" style="margin-bottom:0.65rem;">Blender Cycles · Volumetric Light Rays</span>
-                <h2 style="margin:0; font-family:var(--font-display); font-size:clamp(1.35rem,2.4vw,1.95rem); line-height:1.12; letter-spacing:-0.025em;">
-                  Assam-Type Pine &amp; Lime-Plaster Residence
-                </h2>
-                <p class="villa-3d-card-desc">
-                  Box-mapped Khasi masonry, weathered maroon CGI roofs, frosted sconces, and volumetric sunbeams &amp; moonlit lantern rays sculpted in Cycles.
-                </p>
-              </div>
+              <div class="showcase-hud">
+                <div class="story-topbar">
+                  <div class="story-topbar-left">
+                    <span class="story-eyebrow">Avana Portfolio · Scroll Story</span>
+                    <div class="story-tabs" role="tablist" aria-label="Property Collection Chapters">
+                      <button type="button" class="story-tab is-active" data-story-idx="0" role="tab" aria-selected="true">
+                        <span>01</span> Ready Homes
+                      </button>
+                      <button type="button" class="story-tab" data-story-idx="1" role="tab" aria-selected="false">
+                        <span>02</span> Umsawli Belt
+                      </button>
+                      <button type="button" class="story-tab" data-story-idx="2" role="tab" aria-selected="false">
+                        <span>03</span> 3-Acre &amp; Commercial
+                      </button>
+                      <button type="button" class="story-tab" data-story-idx="3" role="tab" aria-selected="false">
+                        <span>04</span> Pine Ridge Plots
+                      </button>
+                    </div>
+                    <div class="story-progress-track" aria-hidden="true">
+                      <div class="story-progress-fill"></div>
+                    </div>
+                  </div>
 
-              <div class="day-night-wrap">
-                <div class="mood-switcher day-night-toggle" role="group" aria-label="Toggle Day and Night Lighting">
-                  <button type="button" class="mood-btn time-btn is-active" data-time="day" aria-pressed="true">
-                    <i class="ph-fill ph-sun" aria-hidden="true"></i>
-                    <span>Day Sun Rays</span>
-                  </button>
-                  <button type="button" class="mood-btn time-btn" data-time="night" aria-pressed="false">
-                    <i class="ph-fill ph-moon-stars" aria-hidden="true"></i>
-                    <span>Night Lights</span>
-                  </button>
+                  <div class="day-night-wrap">
+                    <div class="mood-switcher day-night-toggle" role="group" aria-label="Toggle Daylight and Evening Lighting">
+                      <button type="button" class="mood-btn time-btn is-active" data-time="day" aria-pressed="true">
+                        <i class="ph-fill ph-sun" aria-hidden="true"></i>
+                        <span>Daylight</span>
+                      </button>
+                      <button type="button" class="mood-btn time-btn" data-time="night" aria-pressed="false">
+                        <i class="ph-fill ph-moon-stars" aria-hidden="true"></i>
+                        <span>Evening</span>
+                      </button>
+                    </div>
+                    <span class="time-status-pill" id="villa-3d-status">Daylight Orbit · Scroll to Explore</span>
+                  </div>
                 </div>
-                <span class="time-status-pill" id="villa-3d-status">Cycles Day · Scroll to Orbit</span>
-              </div>
-            </div>
 
-            <div class="villa-3d-bottom">
-              <div class="villa-beat is-active">
-                <span class="villa-beat-num">01 / COURTYARD APPROACH</span>
-                <h3>Twin Maroon CGI Gables</h3>
-                <p>Deep pitched galvanized gables and Assam timber louvers shed heavy Khasi Hills rain cleanly.</p>
-              </div>
-              <div class="villa-beat">
-                <span class="villa-beat-num">02 / BALCONY &amp; TERRACE</span>
-                <h3>Cast-Concrete Balustrades</h3>
-                <p>Curved upper horseshoe gallery overlooking tiered terracotta geranium racks and mossy stone steps.</p>
-              </div>
-              <div class="villa-beat">
-                <span class="villa-beat-num">03 / BUILDABLE PLOTS</span>
-                <h3>Design Your Own Highland Home</h3>
-                <p>Acquire 2,530 sq ft to 3-acre verified land across New Shillong &amp; Umpling via direct WhatsApp inquiry.</p>
+                <div class="story-main-stage">
+                  <div class="story-deck">
+                    <div class="story-ghost-num" id="story-ghost-num" aria-hidden="true">01</div>
+
+                    <article class="story-slide is-active" data-story-idx="0">
+                      <span class="story-chapter-tag">01 / 04 · READY HILLSIDE RESIDENCES</span>
+                      <h2 class="story-title">Two-Storey Hillside Residence in Umpling</h2>
+                      <p class="story-micro">
+                        <i class="ph ph-map-pin" aria-hidden="true"></i>
+                        Umpling Near Windermere Hospital · Walking Access
+                      </p>
+                      <p class="story-desc">
+                        Move-in ready two-storey home on a generous 5,000 sq ft landscaped compound in an established residential pocket — available on urgent direct sale.
+                      </p>
+                      <div class="story-specs">
+                        <div>
+                          <span class="story-spec-k">Compound</span>
+                          <span class="story-spec-v">5,000 sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Guide Price</span>
+                          <span class="story-spec-v">₹2.50 Cr</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Status</span>
+                          <span class="story-spec-v">Urgent Sale</span>
+                        </div>
+                      </div>
+                      <div class="story-actions">
+                        <button type="button" class="btn-pill btn-pill-green" data-story-inspect="DgJQKVSywgL">
+                          Inspect Residence
+                          <span class="btn-pill-icon"><i class="ph ph-arrow-up-right"></i></span>
+                        </button>
+                        <button type="button" class="story-ghost-btn" data-story-filter-type="cat" data-story-filter-val="house">
+                          View Ready Homes
+                        </button>
+                      </div>
+                    </article>
+
+                    <article class="story-slide" data-story-idx="1">
+                      <span class="story-chapter-tag">02 / 04 · INSTITUTIONAL CORRIDOR LAND</span>
+                      <h2 class="story-title">Umsawli Main Road &amp; IIM / MLU Belt</h2>
+                      <p class="story-micro">
+                        <i class="ph ph-map-pin" aria-hidden="true"></i>
+                        Opp. District Session Judge · 10 min from New Secretariat
+                      </p>
+                      <p class="story-desc">
+                        High-visibility 20,000–24,000 sq ft New Shillong holdings directly opposite the District Session Judge and adjacent to IIM Shillong &amp; Martin Luther University.
+                      </p>
+                      <div class="story-specs">
+                        <div>
+                          <span class="story-spec-k">Plot Span</span>
+                          <span class="story-spec-v">24,000 sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Rate</span>
+                          <span class="story-spec-v">₹2,500 / sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Format</span>
+                          <span class="story-spec-v">Divisible</span>
+                        </div>
+                      </div>
+                      <div class="story-actions">
+                        <button type="button" class="btn-pill btn-pill-green" data-story-inspect="DgHK5lTRo2T">
+                          Inspect Corridor Land
+                          <span class="btn-pill-icon"><i class="ph ph-arrow-up-right"></i></span>
+                        </button>
+                        <button type="button" class="story-ghost-btn" data-story-filter-type="loc" data-story-filter-val="new-shillong-umsawli">
+                          Explore Umsawli
+                        </button>
+                      </div>
+                    </article>
+
+                    <article class="story-slide" data-story-idx="2">
+                      <span class="story-chapter-tag">03 / 04 · ESTATES &amp; COMMERCIAL FRONTAGE</span>
+                      <h2 class="story-title">3-Acre Mawkhanu Estate &amp; Urban Plots</h2>
+                      <p class="story-micro">
+                        <i class="ph ph-map-pin" aria-hidden="true"></i>
+                        3 km from Mawkhanu Stadium · Also Pynthor Main Road
+                      </p>
+                      <p class="story-desc">
+                        Expansive 3-acre highland holding carved into custom divisible plots along wide mountain highways, alongside flagship commercial frontage in Pynthor.
+                      </p>
+                      <div class="story-specs">
+                        <div>
+                          <span class="story-spec-k">Holding</span>
+                          <span class="story-spec-v">3 Acres</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Entry Rate</span>
+                          <span class="story-spec-v">₹600 / sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Zone</span>
+                          <span class="story-spec-v">Mawpdang</span>
+                        </div>
+                      </div>
+                      <div class="story-actions">
+                        <button type="button" class="btn-pill btn-pill-green" data-story-inspect="DgJPpE_Ssvd">
+                          Inspect 3-Acre Estate
+                          <span class="btn-pill-icon"><i class="ph ph-arrow-up-right"></i></span>
+                        </button>
+                        <button type="button" class="story-ghost-btn" data-story-filter-type="cat" data-story-filter-val="commercial-estate">
+                          View Commercial &amp; Acres
+                        </button>
+                      </div>
+                    </article>
+
+                    <article class="story-slide" data-story-idx="3">
+                      <span class="story-chapter-tag">04 / 04 · PINE-FLANKED HIGHLAND PLOTS</span>
+                      <h2 class="story-title">Diengpasoh, Mawpat, Laimer &amp; Laitkor</h2>
+                      <p class="story-micro">
+                        <i class="ph ph-map-pin" aria-hidden="true"></i>
+                        1 km off New Shillong Main Road · Pine-Bordered Plots
+                      </p>
+                      <p class="story-desc">
+                        Accessible starter and family residential parcels from 2,530 to 20,000 sq ft across serene Khasi pine ridges near Nazareth Hospital, ICFAI, and Woodland.
+                      </p>
+                      <div class="story-specs">
+                        <div>
+                          <span class="story-spec-k">Plot Range</span>
+                          <span class="story-spec-v">2.5k–20k sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Starting</span>
+                          <span class="story-spec-v">₹200 / sq ft</span>
+                        </div>
+                        <div>
+                          <span class="story-spec-k">Terrain</span>
+                          <span class="story-spec-v">Carved Plots</span>
+                        </div>
+                      </div>
+                      <div class="story-actions">
+                        <button type="button" class="btn-pill btn-pill-green" data-story-inspect="DgbVMUbS5Gd">
+                          Inspect Pine Estate
+                          <span class="btn-pill-icon"><i class="ph ph-arrow-up-right"></i></span>
+                        </button>
+                        <button type="button" class="story-ghost-btn" data-story-filter-type="cat" data-story-filter-val="residential-land">
+                          Explore Land &amp; Plots
+                        </button>
+                      </div>
+                    </article>
+                  </div>
+
+                  <div class="story-photo-stack" aria-hidden="true">
+                    <div class="story-photo-card is-active" data-story-photo="0">
+                      <img src="./assets/instagram/clean/DgJQKVSywgL.webp" alt="" width="760" height="475" loading="lazy" decoding="async" />
+                      <div class="story-photo-meta">
+                        <span class="story-photo-ref"><i class="ph ph-instagram-logo"></i> Ref DgJQKVSywgL</span>
+                        <strong>₹2.50 Cr · Umpling</strong>
+                      </div>
+                    </div>
+                    <div class="story-photo-card" data-story-photo="1">
+                      <img src="./assets/instagram/clean/DgHK5lTRo2T.webp" alt="" width="760" height="475" loading="lazy" decoding="async" />
+                      <div class="story-photo-meta">
+                        <span class="story-photo-ref"><i class="ph ph-instagram-logo"></i> Ref DgHK5lTRo2T</span>
+                        <strong>₹2,500 / sq ft · Umsawli</strong>
+                      </div>
+                    </div>
+                    <div class="story-photo-card" data-story-photo="2">
+                      <img src="./assets/instagram/clean/DgJPpE_Ssvd.webp" alt="" width="760" height="475" loading="lazy" decoding="async" />
+                      <div class="story-photo-meta">
+                        <span class="story-photo-ref"><i class="ph ph-instagram-logo"></i> Ref DgJPpE_Ssvd</span>
+                        <strong>₹600 / sq ft · 3 Acres</strong>
+                      </div>
+                    </div>
+                    <div class="story-photo-card" data-story-photo="3">
+                      <img src="./assets/instagram/clean/DgbVMUbS5Gd.webp" alt="" width="760" height="475" loading="lazy" decoding="async" />
+                      <div class="story-photo-meta">
+                        <span class="story-photo-ref"><i class="ph ph-instagram-logo"></i> Ref DgbVMUbS5Gd</span>
+                        <strong>₹200 / sq ft · Diengpasoh</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="story-marquee" aria-hidden="true">
+                  <div class="story-marquee-track">
+                    <span>UMPLING READY HOMES</span>
+                    <span>•</span>
+                    <span>UMSAWLI IIM CORRIDOR</span>
+                    <span>•</span>
+                    <span>MAWKHANU STADIUM 3-ACRES</span>
+                    <span>•</span>
+                    <span>PYNTHOR MAIN ROAD</span>
+                    <span>•</span>
+                    <span>DIENGPASOH PINE RIDGE</span>
+                    <span>•</span>
+                    <span>MAWPAT NAZARETH BELT</span>
+                    <span>•</span>
+                    <span>UPPER SHILLONG LAIMER</span>
+                    <span>•</span>
+                    <span>LAITKOR HILLSIDE</span>
+                    <span>•</span>
+                    <span>UMPLING READY HOMES</span>
+                    <span>•</span>
+                    <span>UMSAWLI IIM CORRIDOR</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

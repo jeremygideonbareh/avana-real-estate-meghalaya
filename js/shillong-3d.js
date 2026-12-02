@@ -18,15 +18,14 @@ const FRAME_URL = (mode, zeroIdx) =>
   `./assets/cycles/${mode}/frame_${String(zeroIdx + 1).padStart(2, "0")}.webp`;
 
 export function initShillong3D() {
-  const section = document.getElementById("villa-3d");
+  const section = document.getElementById("showcase") || document.getElementById("villa-3d");
   const stage = document.getElementById("villa-3d-stage");
   const canvas = document.getElementById("shillong-3d-canvas");
-  if (!section || !stage || !canvas) return;
+  if (!section || !stage || !canvas) return null;
 
   const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) return;
+  if (!ctx) return null;
 
-  const beats = Array.from(stage.querySelectorAll(".villa-beat"));
   const timeBtns = Array.from(stage.querySelectorAll(".time-btn[data-time]"));
   const statusEl = document.getElementById("villa-3d-status");
 
@@ -94,23 +93,17 @@ export function initShillong3D() {
     return null;
   }
 
-  function updateBeats(progress) {
-    if (!beats.length) return;
-    const activeIdx = progress < 0.34 ? 0 : progress < 0.68 ? 1 : 2;
-    beats.forEach((b, i) => b.classList.toggle("is-active", i === activeIdx));
-  }
-
   function drawCurrentView() {
     const cw = canvas.width;
     const ch = canvas.height;
     if (!cw || !ch) return;
 
     const isMobile = window.innerWidth < 768;
-    const focusX = isMobile ? 0.48 : 0.5;
-    const focusY = isMobile ? 0.46 : 0.52;
+    const focusX = isMobile ? 0.48 : 0.6;
+    const focusY = isMobile ? 0.38 : 0.5;
     const idx = Math.max(0, Math.min(TOTAL_FRAMES - 1, Math.round(currentProgress * (TOTAL_FRAMES - 1))));
 
-    ctx.fillStyle = activeMode === "night" ? "#0b1116" : "#cfdbe2";
+    ctx.fillStyle = activeMode === "night" ? "#13201b" : "#1e2d26";
     ctx.fillRect(0, 0, cw, ch);
 
     if (prevMode && crossfade < 1.0) {
@@ -189,12 +182,10 @@ export function initShillong3D() {
       const diff = targetProgress - currentProgress;
       if (Math.abs(diff) > 0.0005) {
         currentProgress += diff * 0.16;
-        updateBeats(currentProgress);
         drawCurrentView();
         scrubRaf = requestAnimationFrame(tick);
       } else {
         currentProgress = targetProgress;
-        updateBeats(currentProgress);
         drawCurrentView();
         scrubRaf = null;
       }
@@ -246,7 +237,7 @@ export function initShillong3D() {
 
       if (statusEl) {
         statusEl.textContent =
-          next === "night" ? "Cycles Night Moonbeams · Scroll to Orbit" : "Cycles Day Sun Rays · Scroll to Orbit";
+          next === "night" ? "Evening Lantern Rays · Scroll to Orbit" : "Daylight Orbit · Scroll to Explore";
       }
 
       ensureModeFrames(next);
@@ -254,23 +245,17 @@ export function initShillong3D() {
     });
   });
 
-  // ScrollTrigger maps pinned scroll through #villa-3d directly to Cycles progression & Beats 01->03
-  ScrollTrigger.create({
-    id: "villa-3d-scrub",
-    trigger: section,
-    start: "top top",
-    end: "bottom bottom",
-    scrub: true,
-    onUpdate: (self) => {
-      primeDaySequence();
-      targetProgress = self.progress;
-      startSmoothScrub();
-    }
-  });
-
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(syncCanvasSize).observe(stage);
   }
   window.addEventListener("resize", syncCanvasSize, { passive: true });
   syncCanvasSize();
+
+  return {
+    setProgress(p) {
+      primeDaySequence();
+      targetProgress = Math.max(0, Math.min(1, p));
+      startSmoothScrub();
+    }
+  };
 }

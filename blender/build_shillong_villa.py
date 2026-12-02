@@ -221,9 +221,9 @@ def build_materials():
     ao.inputs["Distance"].default_value = 0.55
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.28
-    cr.color_ramp.elements[0].color = (0.58, 0.59, 0.65, 1.0)
+    cr.color_ramp.elements[0].color = (0.44, 0.29, 0.15, 1.0)
     cr.color_ramp.elements[1].position = 0.76
-    cr.color_ramp.elements[1].color = (0.83, 0.84, 0.89, 1.0)
+    cr.color_ramp.elements[1].color = (0.72, 0.54, 0.31, 1.0)
     mix_ao = nt.nodes.new("ShaderNodeMix")
     mix_ao.data_type = "RGBA"
     mix_ao.blend_type = "MULTIPLY"
@@ -257,8 +257,8 @@ def build_materials():
     ao.samples = 8
     ao.inputs["Distance"].default_value = 0.25
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].color = (0.70, 0.71, 0.74, 1.0)
-    cr.color_ramp.elements[1].color = (0.89, 0.90, 0.92, 1.0)
+    cr.color_ramp.elements[0].color = (0.74, 0.69, 0.58, 1.0)
+    cr.color_ramp.elements[1].color = (0.91, 0.87, 0.77, 1.0)
     mix_ao = nt.nodes.new("ShaderNodeMix")
     mix_ao.data_type = "RGBA"
     mix_ao.blend_type = "MULTIPLY"
@@ -293,9 +293,9 @@ def build_materials():
     ao.inputs["Distance"].default_value = 0.35
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.elements[0].position = 0.28
-    cr.color_ramp.elements[0].color = (0.10, 0.022, 0.024, 1.0)
+    cr.color_ramp.elements[0].color = (0.015, 0.058, 0.036, 1.0)
     cr.color_ramp.elements[1].position = 0.78
-    cr.color_ramp.elements[1].color = (0.25, 0.056, 0.058, 1.0)
+    cr.color_ramp.elements[1].color = (0.045, 0.145, 0.092, 1.0)
     mix_ao = nt.nodes.new("ShaderNodeMix")
     mix_ao.data_type = "RGBA"
     mix_ao.blend_type = "MULTIPLY"
@@ -448,7 +448,7 @@ def build_materials():
         nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
         return m
 
-    mats["concrete_balustrade"] = make_concrete("Concrete_Balustrade", (0.48, 0.51, 0.56), (0.68, 0.71, 0.76), moss_strength=0.25, bump_str=0.14)
+    mats["concrete_balustrade"] = make_concrete("Concrete_Balustrade", (0.44, 0.39, 0.32), (0.64, 0.58, 0.49), moss_strength=0.25, bump_str=0.14)
     mats["courtyard_moss"] = make_concrete("Courtyard_Mossy_Concrete", (0.15, 0.14, 0.11), (0.31, 0.29, 0.23), moss_strength=0.58, bump_str=0.22, stone_mix=0.45, puddle_wet=True)
     mats["stone_retaining"] = make_concrete("Khasi_Stone_Wall", (0.24, 0.23, 0.21), (0.42, 0.40, 0.37), moss_strength=0.38, bump_str=0.28, stone_mix=0.78)
 
@@ -1577,7 +1577,7 @@ def apply_mood(mood, sky_w, bg_w, c_lights, mats=None):
     if mood == "day":
         curtain_emit = 0.0
         sconce_emit = 0.0
-        vol_density = 0.009
+        vol_density = 0.0055
         vol_aniso = 0.64
         vol_color = (0.98, 0.94, 0.84, 1.0)
         sky_w.sun_elevation = math.radians(22.0)
@@ -1585,7 +1585,7 @@ def apply_mood(mood, sky_w, bg_w, c_lights, mats=None):
         sky_w.air_density = 0.98
         sky_w.aerosol_density = 0.75
         bg_w.inputs["Strength"].default_value = 0.60
-        scene.view_settings.exposure = -1.04
+        scene.view_settings.exposure = -0.86
         for obj in c_lights.objects:
             if obj.type != "LIGHT":
                 continue
