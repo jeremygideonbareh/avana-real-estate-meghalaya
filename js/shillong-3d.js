@@ -181,11 +181,11 @@ export function initShillong3D() {
     });
   });
 
-  // ScrollTrigger maps vertical scroll through #villa-3d runway directly to Cycles camera progression
+  // ScrollTrigger maps pinned scroll through #villa-3d runway directly to Cycles camera progression & Beats 01->03
   ScrollTrigger.create({
     id: "villa-3d-scrub",
     trigger: section,
-    start: "top bottom",
+    start: "top top",
     end: "bottom bottom",
     scrub: true,
     onUpdate: (self) => {

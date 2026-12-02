@@ -1076,8 +1076,9 @@ body::after {
    ================================================================ */
 .villa-3d-section {
   position: relative;
-  min-height: 170vh;
+  min-height: 185vh;
   background: #cfe4f5;
+  overflow-x: clip;
 }
 
 @media (min-width: 768px) {
@@ -1172,14 +1173,26 @@ body::after {
 .mood-switcher {
   pointer-events: auto;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem;
-  border-radius: 999px;
+  justify-content: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  padding: 0.32rem;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(13, 21, 18, 0.12);
   align-self: flex-start;
+}
+
+@media (min-width: 640px) {
+  .mood-switcher {
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    padding: 0.35rem;
+    border-radius: 999px;
+  }
 }
 
 .villa-3d-stage[data-mood="dusk"] .mood-switcher {
@@ -1188,16 +1201,23 @@ body::after {
 }
 
 .mood-btn {
-  padding: 0.45rem 0.9rem;
+  padding: 0.36rem 0.68rem;
   border-radius: 999px;
   border: none;
   background: transparent;
   color: var(--ink);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.3s var(--ease-fluid), color 0.3s var(--ease-fluid);
+}
+
+@media (min-width: 640px) {
+  .mood-btn {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.78rem;
+  }
 }
 
 .villa-3d-stage[data-mood="dusk"] .mood-btn {
