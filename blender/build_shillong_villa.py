@@ -1,0 +1,1379 @@
+"""
+Photorealistic Shillong Assam-Type Heritage Residence — Blender 5.2.2 LTS Cycles Builder (v2 Look-Dev)
+Key realism features:
+- Recessed interior rooms with actual wall openings, dark interior depth, wood floors, furniture & 2800K lamps
+- Multi-pane white timber casement windows with Thin-Wall architectural glass + draped sheer curtains
+- True 3D sinusoidal corrugated maroon CGI roofs + timber-louvered gables + exposed rafters & gutters
+- Curved cast-concrete horseshoe balcony + 11-step exterior staircase + wrought-iron gate + weathered balusters
+- Real botanical leaf-blade & multi-petal flower geometry (zero smooth icosphere balloons!)
+- Organic curved overhanging cedar/pine boughs casting dappled shadows onto the facade
+
+Usage:
+  blender -b --factory-startup --python-exit-code 1 -P build_shillong_villa.py -- --mode lookdev
+"""
+import argparse
+import math
+import os
+import random
+import sys
+import time
+
+import bmesh
+import bpy
+from mathutils import Euler, Matrix, Vector
+
+
+def parse_args():
+    argv = sys.argv
+    if "--" in argv:
+        argv = argv[argv.index("--") + 1 :]
+    else:
+        argv = []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=["lookdev", "stills", "sequence", "save"], default="lookdev")
+    parser.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "out"))
+    parser.add_argument("--samples", type=int, default=48)
+    parser.add_argument("--width", type=int, default=1280)
+    parser.add_argument("--height", type=int, default=720)
+    return parser.parse_args(argv)
+
+
+def clear_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def setup_cycles(samples=48, width=1280, height=720):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "OPTIX"
+    prefs.refresh_devices()
+    use_optix = False
+    for d in prefs.devices:
+        if d.type == "OPTIX":
+            d.use = True
+            use_optix = True
+        else:
+            d.use = False
+    if not use_optix:
+        prefs.compute_device_type = "CUDA"
+        prefs.refresh_devices()
+        for d in prefs.devices:
+            d.use = d.type == "CUDA"
+
+    scene.cycles.device = "GPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.022
+    scene.cycles.use_denoising = True
+    try:
+        scene.cycles.denoiser = "OPTIX" if use_optix else "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    except Exception:
+        pass
+
+    scene.cycles.max_bounces = 8
+    scene.cycles.diffuse_bounces = 3
+    scene.cycles.glossy_bounces = 4
+    scene.cycles.transmission_bounces = 6
+    scene.cycles.transparent_max_bounces = 8
+    scene.cycles.sample_clamp_indirect = 8.0
+    scene.render.use_persistent_data = True
+
+    scene.render.resolution_x = width
+    scene.render.resolution_y = height
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+
+    try:
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+    except Exception:
+        pass
+    scene.view_settings.exposure = -0.6
+
+
+def get_col(name, parent=None):
+    if name in bpy.data.collections:
+        return bpy.data.collections[name]
+    col = bpy.data.collections.new(name)
+    if parent is None:
+        bpy.context.scene.collection.children.link(col)
+    else:
+        parent.children.link(col)
+    return col
+
+
+def link_obj(obj, col):
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    col.objects.link(obj)
+    return obj
+
+
+def add_bevel(obj, width=0.012, segments=2):
+    mod = obj.modifiers.new(name="Bevel", type="BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(32)
+    return mod
+
+
+def make_box(name, size, loc, col, mat=None, rot=(0, 0, 0), bevel=0.01):
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.rotation_euler = rot
+    if mat:
+        obj.data.materials.append(mat)
+    if bevel and bevel > 0:
+        add_bevel(obj, width=bevel, segments=2)
+    link_obj(obj, col)
+    return obj
+
+
+def build_wall_with_opening(prefix, wall_w, wall_h, wall_t, open_w, open_h, open_dx, open_dz, loc, rot_z, col, mat):
+    """Build a solid exterior wall pierced by a real rectangular window/door opening (4 segments)."""
+    parent = bpy.data.objects.new(f"{prefix}_Root", None)
+    parent.location = loc
+    parent.rotation_euler = (0, 0, rot_z)
+    link_obj(parent, col)
+
+    left_edge = -wall_w * 0.5
+    right_edge = wall_w * 0.5
+    bot_edge = -wall_h * 0.5
+    top_edge = wall_h * 0.5
+
+    ox0 = open_dx - open_w * 0.5
+    ox1 = open_dx + open_w * 0.5
+    oz0 = open_dz - open_h * 0.5
+    oz1 = open_dz + open_h * 0.5
+
+    segs = []
+    if ox0 > left_edge + 0.01:
+        segs.append(("LeftPier", ox0 - left_edge, wall_h, (left_edge + ox0) * 0.5, 0.0))
+    if right_edge > ox1 + 0.01:
+        segs.append(("RightPier", right_edge - ox1, wall_h, (ox1 + right_edge) * 0.5, 0.0))
+    if oz0 > bot_edge + 0.01:
+        segs.append(("SillWall", open_w, oz0 - bot_edge, open_dx, (bot_edge + oz0) * 0.5))
+    if top_edge > oz1 + 0.01:
+        segs.append(("HeaderWall", open_w, top_edge - oz1, open_dx, (oz1 + top_edge) * 0.5))
+
+    for sname, sw, sh, sx, sz in segs:
+        o = make_box(f"{prefix}_{sname}", (sw, wall_t, sh), (0, 0, 0), col, mat, bevel=0.008)
+        o.parent = parent
+        o.location = (sx, 0.0, sz)
+    return parent
+
+
+# ==============================================================================
+# PROCEDURAL PBR ARCHITECTURAL & BOTANICAL MATERIALS
+# ==============================================================================
+def build_materials():
+    mats = {}
+
+    def new_mat(name):
+        m = bpy.data.materials.new(name=name)
+        m.use_nodes = True
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        return m, nt, bsdf
+
+    # 1. Pale Lavender-White Assam Lime-Plaster Wall (subtle dampness variation + micro-grit bump)
+    m, nt, bsdf = new_mat("Assam_Plaster")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    n1 = nt.nodes.new("ShaderNodeTexNoise")
+    n1.inputs["Scale"].default_value = 2.5
+    n1.inputs["Detail"].default_value = 9.0
+    n1.inputs["Roughness"].default_value = 0.68
+    n2 = nt.nodes.new("ShaderNodeTexNoise")
+    n2.inputs["Scale"].default_value = 32.0
+    n2.inputs["Detail"].default_value = 6.0
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.25
+    cr.color_ramp.elements[0].color = (0.64, 0.65, 0.72, 1.0)
+    cr.color_ramp.elements[1].position = 0.78
+    cr.color_ramp.elements[1].color = (0.83, 0.84, 0.89, 1.0)
+    rr = nt.nodes.new("ShaderNodeValToRGB")
+    rr.color_ramp.elements[0].color = (0.72, 0.72, 0.72, 1.0)
+    rr.color_ramp.elements[1].color = (0.94, 0.94, 0.94, 1.0)
+    bmp = nt.nodes.new("ShaderNodeBump")
+    bmp.inputs["Strength"].default_value = 0.10
+    bmp.inputs["Distance"].default_value = 0.008
+    nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], n2.inputs["Vector"])
+    nt.links.new(n1.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(n1.outputs["Fac"], rr.inputs["Fac"])
+    nt.links.new(n2.outputs["Fac"], bmp.inputs["Height"])
+    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+    nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+    mats["plaster"] = m
+
+    # 2. Painted White Timber Frame & Battens (semi-gloss enamel wood)
+    m, nt, bsdf = new_mat("White_Timber_Paint")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    ns = nt.nodes.new("ShaderNodeTexNoise")
+    ns.inputs["Scale"].default_value = 12.0
+    ns.inputs["Detail"].default_value = 5.0
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].color = (0.72, 0.73, 0.77, 1.0)
+    cr.color_ramp.elements[1].color = (0.88, 0.89, 0.91, 1.0)
+    rr = nt.nodes.new("ShaderNodeValToRGB")
+    rr.color_ramp.elements[0].color = (0.34, 0.34, 0.34, 1.0)
+    rr.color_ramp.elements[1].color = (0.56, 0.56, 0.56, 1.0)
+    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+    nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+    mats["white_wood"] = m
+
+    # 3. Corrugated Maroon-Red CGI Metal Roof (weathered burgundy oxide paint over galvanized sheet)
+    m, nt, bsdf = new_mat("Maroon_Corrugated_Roof")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    ns = nt.nodes.new("ShaderNodeTexNoise")
+    ns.inputs["Scale"].default_value = 2.8
+    ns.inputs["Detail"].default_value = 8.0
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.25
+    cr.color_ramp.elements[0].color = (0.11, 0.025, 0.028, 1.0)
+    cr.color_ramp.elements[1].position = 0.78
+    cr.color_ramp.elements[1].color = (0.24, 0.058, 0.062, 1.0)
+    rr = nt.nodes.new("ShaderNodeValToRGB")
+    rr.color_ramp.elements[0].color = (0.30, 0.30, 0.30, 1.0)
+    rr.color_ramp.elements[1].color = (0.56, 0.56, 0.56, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.18
+    bsdf.inputs["Coat Weight"].default_value = 0.22
+    bsdf.inputs["Coat Roughness"].default_value = 0.38
+    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+    nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+    mats["maroon_roof"] = m
+
+    # 4. Dark Gable Timber Louvers & Interior Walls (horizontal Assam louver wave striping + grain)
+    m, nt, bsdf = new_mat("Dark_Shillong_Timber")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = "Z"
+    wv.inputs["Scale"].default_value = 22.0
+    wv.inputs["Distortion"].default_value = 0.6
+    ns = nt.nodes.new("ShaderNodeTexNoise")
+    ns.inputs["Scale"].default_value = 8.0
+    ns.inputs["Detail"].default_value = 6.0
+    mix_t = nt.nodes.new("ShaderNodeMix")
+    mix_t.data_type = "FLOAT"
+    mix_t.inputs["Factor"].default_value = 0.35
+    nt.links.new(wv.outputs["Fac"], mix_t.inputs["A"])
+    nt.links.new(ns.outputs["Fac"], mix_t.inputs["B"])
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.25
+    cr.color_ramp.elements[0].color = (0.048, 0.024, 0.016, 1.0)
+    cr.color_ramp.elements[1].position = 0.78
+    cr.color_ramp.elements[1].color = (0.165, 0.092, 0.056, 1.0)
+    bmp_w = nt.nodes.new("ShaderNodeBump")
+    bmp_w.inputs["Strength"].default_value = 0.28
+    bmp_w.inputs["Distance"].default_value = 0.012
+    bsdf.inputs["Roughness"].default_value = 0.56
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+    nt.links.new(mix_t.outputs["Result"], cr.inputs["Fac"])
+    nt.links.new(wv.outputs["Fac"], bmp_w.inputs["Height"])
+    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(bmp_w.outputs["Normal"], bsdf.inputs["Normal"])
+    mats["dark_wood"] = m
+
+    # Warm interior plaster + dark ceiling beam pocket behind windows
+    m, nt, bsdf = new_mat("Interior_Warm_Plaster")
+    bsdf.inputs["Base Color"].default_value = (0.48, 0.42, 0.35, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.88
+    mats["interior_wall"] = m
+
+    # 5. Weathered Cast-Concrete Balustrade & Heavy Monsoon-Stained Mossy Steps
+    def make_concrete(name, col_a, col_b, moss_strength=0.0, bump_str=0.18):
+        m, nt, bsdf = new_mat(name)
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        ns = nt.nodes.new("ShaderNodeTexNoise")
+        ns.inputs["Scale"].default_value = 2.6
+        ns.inputs["Detail"].default_value = 10.0
+        ns.inputs["Roughness"].default_value = 0.76
+        ns_fine = nt.nodes.new("ShaderNodeTexNoise")
+        ns_fine.inputs["Scale"].default_value = 28.0
+        ns_fine.inputs["Detail"].default_value = 7.0
+
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        cr.color_ramp.elements[0].position = 0.24
+        cr.color_ramp.elements[0].color = (*col_a, 1.0)
+        cr.color_ramp.elements[1].position = 0.78
+        cr.color_ramp.elements[1].color = (*col_b, 1.0)
+
+        base_out = cr.outputs["Color"]
+        if moss_strength > 0:
+            moss_ns = nt.nodes.new("ShaderNodeTexNoise")
+            moss_ns.inputs["Scale"].default_value = 1.9
+            moss_ns.inputs["Detail"].default_value = 8.0
+            nt.links.new(tc.outputs["Object"], moss_ns.inputs["Vector"])
+            moss_cr = nt.nodes.new("ShaderNodeValToRGB")
+            moss_cr.color_ramp.elements[0].position = 0.42
+            moss_cr.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+            moss_cr.color_ramp.elements[1].position = 0.70
+            moss_cr.color_ramp.elements[1].color = (moss_strength, moss_strength, moss_strength, 1.0)
+            nt.links.new(moss_ns.outputs["Fac"], moss_cr.inputs["Fac"])
+
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.inputs["B"].default_value = (0.065, 0.088, 0.032, 1.0)
+            nt.links.new(moss_cr.outputs["Color"], mix.inputs["Factor"])
+            nt.links.new(base_out, mix.inputs["A"])
+            base_out = mix.outputs["Result"]
+
+        rr = nt.nodes.new("ShaderNodeValToRGB")
+        rr.color_ramp.elements[0].color = (0.64, 0.64, 0.64, 1.0)
+        rr.color_ramp.elements[1].color = (0.94, 0.94, 0.94, 1.0)
+
+        bmp = nt.nodes.new("ShaderNodeBump")
+        bmp.inputs["Strength"].default_value = bump_str
+        bmp.inputs["Distance"].default_value = 0.012
+
+        nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+        nt.links.new(tc.outputs["Object"], ns_fine.inputs["Vector"])
+        nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+        nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
+        nt.links.new(ns_fine.outputs["Fac"], bmp.inputs["Height"])
+        nt.links.new(base_out, bsdf.inputs["Base Color"])
+        nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+        nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+        return m
+
+    mats["concrete_balustrade"] = make_concrete("Concrete_Balustrade", (0.48, 0.51, 0.56), (0.68, 0.71, 0.76), moss_strength=0.22, bump_str=0.14)
+    mats["courtyard_moss"] = make_concrete("Courtyard_Mossy_Concrete", (0.15, 0.14, 0.11), (0.31, 0.29, 0.23), moss_strength=0.68, bump_str=0.24)
+
+    # 6. Architectural Thin Glass (Transparent + Glossy * 0.14 Facing, full Shadow Ray passthrough)
+    m = bpy.data.materials.new(name="Arch_Glass")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out_g = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.28
+    math_m = nt.nodes.new("ShaderNodeMath")
+    math_m.operation = "MULTIPLY"
+    math_m.inputs[1].default_value = 0.14
+    trans_g = nt.nodes.new("ShaderNodeBsdfTransparent")
+    trans_g.inputs["Color"].default_value = (0.97, 0.99, 1.0, 1.0)
+    gloss_g = nt.nodes.new("ShaderNodeBsdfGlossy")
+    gloss_g.inputs["Color"].default_value = (0.96, 0.98, 1.0, 1.0)
+    gloss_g.inputs["Roughness"].default_value = 0.045
+    mix_fg = nt.nodes.new("ShaderNodeMixShader")
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix_sh_g = nt.nodes.new("ShaderNodeMixShader")
+    trans_shad = nt.nodes.new("ShaderNodeBsdfTransparent")
+    trans_shad.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    nt.links.new(lw.outputs["Facing"], math_m.inputs[0])
+    nt.links.new(math_m.outputs["Value"], mix_fg.inputs["Fac"])
+    nt.links.new(trans_g.outputs["BSDF"], mix_fg.inputs[1])
+    nt.links.new(gloss_g.outputs["BSDF"], mix_fg.inputs[2])
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_sh_g.inputs["Fac"])
+    nt.links.new(mix_fg.outputs["Shader"], mix_sh_g.inputs[1])
+    nt.links.new(trans_shad.outputs["BSDF"], mix_sh_g.inputs[2])
+    nt.links.new(mix_sh_g.outputs["Shader"], out_g.inputs["Surface"])
+    mats["glass"] = m
+
+    # 7. Sheer Pleated White Cotton-Lace Curtains (Principled + Translucent BSDF + pleated Dusk warm glow)
+    m = bpy.data.materials.new(name="Sheer_Curtain")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out_c = nt.nodes.new("ShaderNodeOutputMaterial")
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    mix_sh.inputs["Fac"].default_value = 0.45
+    princ = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    princ.name = "Curtain_Princ"
+    princ.inputs["Roughness"].default_value = 0.88
+    tc_c = nt.nodes.new("ShaderNodeTexCoord")
+    wv_c = nt.nodes.new("ShaderNodeTexWave")
+    wv_c.wave_type = "BANDS"
+    wv_c.bands_direction = "X"
+    wv_c.inputs["Scale"].default_value = 18.0
+    wv_c.inputs["Distortion"].default_value = 0.5
+    nt.links.new(tc_c.outputs["Object"], wv_c.inputs["Vector"])
+    cr_c = nt.nodes.new("ShaderNodeValToRGB")
+    cr_c.color_ramp.elements[0].color = (0.76, 0.74, 0.70, 1.0)
+    cr_c.color_ramp.elements[1].color = (0.96, 0.94, 0.90, 1.0)
+    nt.links.new(wv_c.outputs["Fac"], cr_c.inputs["Fac"])
+    nt.links.new(cr_c.outputs["Color"], princ.inputs["Base Color"])
+
+    # Warm pleated emission ramp for Dusk residential window radiance
+    cr_em = nt.nodes.new("ShaderNodeValToRGB")
+    cr_em.color_ramp.elements[0].color = (0.62, 0.36, 0.14, 1.0)
+    cr_em.color_ramp.elements[1].color = (1.0, 0.74, 0.38, 1.0)
+    nt.links.new(wv_c.outputs["Fac"], cr_em.inputs["Fac"])
+    nt.links.new(cr_em.outputs["Color"], princ.inputs["Emission Color"])
+    princ.inputs["Emission Strength"].default_value = 0.0
+
+    transl = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    transl.inputs["Color"].default_value = (1.0, 0.94, 0.84, 1.0)
+    nt.links.new(princ.outputs["BSDF"], mix_sh.inputs[1])
+    nt.links.new(transl.outputs["BSDF"], mix_sh.inputs[2])
+    nt.links.new(mix_sh.outputs["Shader"], out_c.inputs["Surface"])
+    mats["curtain"] = m
+
+    # 8. Wrought Iron Gate & Hardware
+    m, nt, bsdf = new_mat("Wrought_Iron")
+    bsdf.inputs["Base Color"].default_value = (0.08, 0.045, 0.038, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.72
+    bsdf.inputs["Roughness"].default_value = 0.55
+    mats["iron"] = m
+
+    # 9. Terracotta & Teal Ceramic Flower Pots
+    def make_pot_mat(name, c1, c2):
+        m, nt, bsdf = new_mat(name)
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        ns = nt.nodes.new("ShaderNodeTexNoise")
+        ns.inputs["Scale"].default_value = 8.0
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        cr.color_ramp.elements[0].color = (*c1, 1.0)
+        cr.color_ramp.elements[1].color = (*c2, 1.0)
+        bmp = nt.nodes.new("ShaderNodeBump")
+        bmp.inputs["Strength"].default_value = 0.08
+        bmp.inputs["Distance"].default_value = 0.005
+        bsdf.inputs["Roughness"].default_value = 0.68
+        nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+        nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+        nt.links.new(ns.outputs["Fac"], bmp.inputs["Height"])
+        nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+        return m
+
+    mats["pot_terracotta"] = make_pot_mat("Pot_Terracotta", (0.36, 0.12, 0.065), (0.58, 0.22, 0.115))
+    mats["pot_teal"] = make_pot_mat("Pot_Teal", (0.11, 0.26, 0.23), (0.21, 0.42, 0.37))
+
+    # 10. Organic Leaf & Flower Materials (Subsurface leaf translucency)
+    def make_foliage(name, c1, c2, sss=0.35, rough=0.46):
+        m, nt, bsdf = new_mat(name)
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        ns = nt.nodes.new("ShaderNodeTexNoise")
+        ns.inputs["Scale"].default_value = 10.0
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        cr.color_ramp.elements[0].color = (*c1, 1.0)
+        cr.color_ramp.elements[1].color = (*c2, 1.0)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Subsurface Weight"].default_value = sss
+        bsdf.inputs["Subsurface Scale"].default_value = 0.02
+        nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
+        nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+        nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+        return m
+
+    mats["leaf_deep"] = make_foliage("Leaf_Deep_Green", (0.032, 0.10, 0.022), (0.10, 0.22, 0.048), sss=0.40)
+    mats["leaf_cedar"] = make_foliage("Cedar_Canopy", (0.045, 0.12, 0.028), (0.14, 0.26, 0.062), sss=0.35, rough=0.52)
+    mats["flower_red"] = make_foliage("Geranium_Red", (0.52, 0.032, 0.038), (0.86, 0.08, 0.075), sss=0.48, rough=0.42)
+    mats["flower_pink"] = make_foliage("Geranium_Pink", (0.64, 0.12, 0.22), (0.92, 0.32, 0.42), sss=0.48, rough=0.42)
+    mats["flower_white"] = make_foliage("Hydrangea_White", (0.70, 0.69, 0.84), (0.94, 0.93, 0.98), sss=0.52, rough=0.45)
+
+    mats["bark"] = make_pot_mat("Tree_Bark", (0.08, 0.05, 0.032), (0.16, 0.10, 0.065))
+    mats["interior_floor"] = make_pot_mat("Interior_Timber_Floor", (0.18, 0.10, 0.05), (0.32, 0.18, 0.085))
+    mats["soil"] = make_pot_mat("Garden_Soil", (0.06, 0.04, 0.025), (0.10, 0.07, 0.045))
+
+    m_lamp, nt, bsdf = new_mat("Interior_Lamp_Glow")
+    bsdf.inputs["Base Color"].default_value = (1.0, 0.82, 0.56, 1.0)
+    bsdf.inputs["Emission Color"].default_value = (1.0, 0.72, 0.36, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 18.0
+    mats["lamp_glow"] = m_lamp
+
+    mats["hills"] = make_foliage("Khasi_Hills", (0.045, 0.11, 0.048), (0.095, 0.18, 0.075), sss=0.0, rough=0.92)
+    return mats
+
+
+# ==============================================================================
+# ARCHITECTURAL COMPONENTS
+# ==============================================================================
+def build_corrugated_roof_panel(name, width, length, rot_euler, loc, col, mat, amp=0.020, freq=9.5, corrugate_along="Y"):
+    """Build corrugated CGI roof panel. corrugate_along='Y' puts ribs along X (front-back water run); 'X' puts ribs along Y (gable L-R water run)."""
+    nx = max(48, int(width * 18)) if corrugate_along == "Y" else 8
+    ny = 8 if corrugate_along == "Y" else max(48, int(length * 18))
+    bm = bmesh.new()
+    verts_grid = []
+    for j in range(ny + 1):
+        row = []
+        y = (j / ny - 0.5) * length
+        for i in range(nx + 1):
+            x = (i / nx - 0.5) * width
+            phase_coord = x if corrugate_along == "Y" else y
+            z = math.sin(phase_coord * math.pi * 2.0 * freq) * amp
+            row.append(bm.verts.new((x, y, z)))
+        verts_grid.append(row)
+
+    for j in range(ny):
+        for i in range(nx):
+            bm.faces.new((verts_grid[j][i], verts_grid[j][i + 1], verts_grid[j + 1][i + 1], verts_grid[j + 1][i]))
+
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.016)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = loc
+    obj.rotation_euler = rot_euler
+    obj.data.materials.append(mat)
+    link_obj(obj, col)
+    return obj
+
+
+def build_pitched_wing_roof(prefix, width, depth, z_eave, center_xy, col, mats, pitch=24.0):
+    """Build authentic front-facing Assam-type gable roof (ridge runs Y front-to-back, sloping down left and right) + horizontal lower veranda eave."""
+    cx, cy = center_xy
+    half_w = width / 2.0 + 0.35
+    rad = math.radians(pitch)
+    slope_w = half_w / math.cos(rad)
+    ridge_h = half_w * math.tan(rad)
+    front_y = cy - depth * 0.52
+
+    # Horizontal lower verandah eave projecting cleanly forward (+pitch around X tilts -Y DOWN toward camera!)
+    build_corrugated_roof_panel(
+        f"{prefix}_VerandaEave",
+        width + 0.7,
+        1.15,
+        (math.radians(12.0), 0.0, 0.0),
+        (cx, front_y - 0.32, z_eave + 0.06),
+        col,
+        mats["maroon_roof"],
+        corrugate_along="Y",
+    )
+    make_box(f"{prefix}_FrontFascia", (width + 0.72, 0.06, 0.14), (cx, front_y - 0.88, z_eave - 0.09), col, mats["white_wood"], bevel=0.008)
+    make_box(f"{prefix}_Gutter", (width + 0.76, 0.09, 0.08), (cx, front_y - 0.93, z_eave - 0.14), col, mats["maroon_roof"], bevel=0.015)
+
+    # Recessed upper clerestory / collar band supporting the main front-facing gable
+    gable_base_z = z_eave + 0.42
+    make_box(f"{prefix}_Clerestory", (width - 0.3, depth - 0.4, 0.46), (cx, cy + 0.25, z_eave + 0.22), col, mats["white_wood"], bevel=0.01)
+
+    # Left & Right main CGI slopes shifted cleanly outward by 0.08m along slope so upper edges meet beneath RidgeCap with ZERO overlap!
+    shift_x = 0.08 * math.cos(rad)
+    shift_z = 0.08 * math.sin(rad)
+    build_corrugated_roof_panel(
+        f"{prefix}_SlopeL",
+        slope_w + 0.16,
+        depth + 0.62,
+        (0.0, -rad, 0.0),
+        (cx - half_w * 0.5 - shift_x, cy + 0.12, gable_base_z + ridge_h * 0.5 + 0.055 - shift_z),
+        col,
+        mats["maroon_roof"],
+        corrugate_along="X",
+    )
+    build_corrugated_roof_panel(
+        f"{prefix}_SlopeR",
+        slope_w + 0.16,
+        depth + 0.62,
+        (0.0, rad, 0.0),
+        (cx + half_w * 0.5 + shift_x, cy + 0.12, gable_base_z + ridge_h * 0.5 + 0.055 - shift_z),
+        col,
+        mats["maroon_roof"],
+        corrugate_along="X",
+    )
+    make_box(f"{prefix}_RidgeCap", (0.28, depth + 0.68, 0.10), (cx, cy + 0.12, gable_base_z + ridge_h + 0.09), col, mats["maroon_roof"], bevel=0.02)
+
+    # Triangular front gable wall flush at front_y + 0.05 in dark louvered Assam timber (solidify 0.24 backward)
+    gw = width + 0.18
+    bm = bmesh.new()
+    bm.faces.new((bm.verts.new((-gw * 0.49, 0, 0)), bm.verts.new((gw * 0.49, 0, 0)), bm.verts.new((0, 0, ridge_h * 0.92))))
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.24)
+    gmesh = bpy.data.meshes.new(f"{prefix}_GableTympanum")
+    bm.to_mesh(gmesh)
+    bm.free()
+    gobj = bpy.data.objects.new(f"{prefix}_GableTympanum", gmesh)
+    gobj.location = (cx, front_y + 0.05, gable_base_z - 0.02)
+    gobj.data.materials.append(mats["dark_wood"])
+    link_obj(gobj, col)
+
+    # Crisp maroon fascia strips cleanly wrapping beneath the projecting SlopeL/SlopeR front edge
+    barge_len = math.hypot(half_w, ridge_h) + 0.14
+    make_box(f"{prefix}_TrimL", (barge_len, 0.06, 0.09), (cx - half_w * 0.5, front_y - 0.17, gable_base_z + ridge_h * 0.5 - 0.06), col, mats["maroon_roof"], rot=(0, -rad, 0), bevel=0.008)
+    make_box(f"{prefix}_TrimR", (barge_len, 0.06, 0.09), (cx + half_w * 0.5, front_y - 0.17, gable_base_z + ridge_h * 0.5 - 0.06), col, mats["maroon_roof"], rot=(0, rad, 0), bevel=0.008)
+
+    # Subtle short rafter tails under the front verandah eave
+    rafter_count = max(5, int(width / 0.65))
+    for i in range(rafter_count + 1):
+        rx = cx - width * 0.48 + i * (width * 0.96) / rafter_count
+        make_box(f"{prefix}_EaveRafter_{i}", (0.05, 1.08, 0.08), (rx, front_y - 0.30, z_eave - 0.02), col, mats["white_wood"], rot=(math.radians(12.0), 0, 0), bevel=0.004)
+
+
+def build_window_bay(prefix, w, h, loc, rot_z, panes, col, mats, with_curtain=True):
+    parent = bpy.data.objects.new(f"{prefix}_Root", None)
+    parent.location = loc
+    parent.rotation_euler = (0, 0, rot_z)
+    link_obj(parent, col)
+
+    def add_part(name, size, p_loc, mat, bev=0.004):
+        o = make_box(f"{prefix}_{name}", size, (0, 0, 0), col, mat, bevel=bev)
+        o.parent = parent
+        o.location = p_loc
+        return o
+
+    frame_d = 0.12
+    add_part("Sill", (w + 0.14, 0.20, 0.06), (0, -0.04, -h * 0.5 - 0.02), mats["white_wood"])
+    add_part("Head", (w + 0.08, frame_d, 0.07), (0, 0, h * 0.5), mats["white_wood"])
+    add_part("JambL", (0.06, frame_d, h), (-w * 0.5, 0, 0), mats["white_wood"])
+    add_part("JambR", (0.06, frame_d, h), (w * 0.5, 0, 0), mats["white_wood"])
+
+    transom_z = -h * 0.5 + h * 0.74
+    add_part("TransomBar", (w, frame_d, 0.05), (0, 0, transom_z), mats["white_wood"])
+
+    for i in range(1, panes):
+        mx = -w * 0.5 + (i * w) / panes
+        add_part(f"Mullion_{i}", (0.045, frame_d, h), (mx, 0, 0), mats["white_wood"])
+
+    for iz in (transom_z - h * 0.25, transom_z - h * 0.5):
+        add_part(f"GlazeBar_{iz:.2f}", (w, 0.03, 0.025), (0, 0, iz), mats["white_wood"], bev=0.002)
+
+    # Single flat glass quad plane at y = 0.0 (zero double-face refraction artifacts)
+    bm_g = bmesh.new()
+    gw_h, gh_h = (w - 0.06) * 0.5, (h - 0.04) * 0.5
+    bm_g.faces.new((bm_g.verts.new((-gw_h, 0.0, -gh_h)), bm_g.verts.new((gw_h, 0.0, -gh_h)), bm_g.verts.new((gw_h, 0.0, gh_h)), bm_g.verts.new((-gw_h, 0.0, gh_h))))
+    gm = bpy.data.meshes.new(f"{prefix}_Glass")
+    bm_g.to_mesh(gm)
+    bm_g.free()
+    gobj = bpy.data.objects.new(f"{prefix}_Glass", gm)
+    gobj.parent = parent
+    gobj.location = (0.0, 0.0, 0.0)
+    gobj.data.materials.append(mats["glass"])
+    link_obj(gobj, col)
+
+    if with_curtain:
+        pleats = max(16, panes * 7)
+        bm = bmesh.new()
+        rows = 6
+        grid = []
+        for r in range(rows + 1):
+            row = []
+            z = -h * 0.47 + (r / rows) * (h * 0.92)
+            for c in range(pleats + 1):
+                x = -w * 0.47 + (c / pleats) * (w * 0.94)
+                y = 0.09 + math.sin(c * math.pi * 0.9) * 0.032
+                row.append(bm.verts.new((x, y, z)))
+            grid.append(row)
+        for r in range(rows):
+            for c in range(pleats):
+                bm.faces.new((grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]))
+        cmesh = bpy.data.meshes.new(f"{prefix}_Curtain")
+        bm.to_mesh(cmesh)
+        bm.free()
+        for p in cmesh.polygons:
+            p.use_smooth = True
+        cobj = bpy.data.objects.new(f"{prefix}_Curtain", cmesh)
+        cobj.parent = parent
+        cobj.data.materials.append(mats["curtain"])
+        link_obj(cobj, col)
+
+
+def create_baluster_mesh(name="CastBalusterMesh"):
+    bm = bmesh.new()
+    profile = [(0.068, 0.00), (0.068, 0.08), (0.042, 0.14), (0.070, 0.30), (0.066, 0.42), (0.036, 0.56), (0.046, 0.64), (0.064, 0.69), (0.064, 0.74)]
+    segs = 14
+    rings = []
+    for rad, z in profile:
+        rings.append([bm.verts.new((math.cos(s * 2 * math.pi / segs) * rad, math.sin(s * 2 * math.pi / segs) * rad, z)) for s in range(segs)])
+    for r in range(len(rings) - 1):
+        for s in range(segs):
+            ns = (s + 1) % segs
+            bm.faces.new((rings[r][s], rings[r][ns], rings[r + 1][ns], rings[r + 1][s]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return mesh
+
+
+def build_balustrade_run(prefix, p_start, p_end, z_base, baluster_mesh, col, mats):
+    v0 = Vector((p_start[0], p_start[1], z_base))
+    v1 = Vector((p_end[0], p_end[1], z_base))
+    delta = v1 - v0
+    length = delta.length
+    mid = (v0 + v1) * 0.5
+    angle = math.atan2(delta.y, delta.x)
+    make_box(f"{prefix}_Curb", (length, 0.16, 0.12), (mid.x, mid.y, z_base + 0.06), col, mats["concrete_balustrade"], rot=(0, 0, angle), bevel=0.01)
+    make_box(f"{prefix}_Rail", (length + 0.08, 0.21, 0.11), (mid.x, mid.y, z_base + 0.89), col, mats["concrete_balustrade"], rot=(0, 0, angle), bevel=0.018)
+    count = max(2, int(length / 0.26))
+    for i in range(1, count):
+        pos = v0.lerp(v1, i / count)
+        bo = bpy.data.objects.new(f"{prefix}_Bal_{i}", baluster_mesh)
+        bo.location = (pos.x, pos.y, z_base + 0.11)
+        bo.data.materials.append(mats["concrete_balustrade"])
+        link_obj(bo, col)
+
+
+# ==============================================================================
+# REAL BOTANICAL LEAF-BLADE & BLOSSOM MESHES (NO SMOOTH BALLOONS!)
+# ==============================================================================
+def create_leaf_cluster_mesh(name, leaf_count=32, spread_r=0.14, spread_h=0.18, leaf_len=0.09, leaf_w=0.042, seed=1):
+    """Build genuine curved, pointed leaf blades arranged naturally in a botanical rosette."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    for _ in range(leaf_count):
+        ang = rng.uniform(0, math.pi * 2)
+        pitch = rng.uniform(0.15, 1.05)
+        r0 = rng.uniform(0.0, spread_r * 0.35)
+        z0 = rng.uniform(0.0, spread_h * 0.45)
+        ll = leaf_len * rng.uniform(0.75, 1.3)
+        lw = leaf_w * rng.uniform(0.8, 1.2)
+
+        # 6-vertex folded leaf blade
+        v_base = bm.verts.new((0, 0, 0))
+        v_ml = bm.verts.new((-lw * 0.5, ll * 0.45, ll * 0.08))
+        v_mc = bm.verts.new((0, ll * 0.48, ll * 0.04))
+        v_mr = bm.verts.new((lw * 0.5, ll * 0.45, ll * 0.08))
+        v_tip = bm.verts.new((0, ll, -ll * 0.12))
+
+        bm.faces.new((v_base, v_ml, v_mc))
+        bm.faces.new((v_base, v_mc, v_mr))
+        bm.faces.new((v_ml, v_tip, v_mc))
+        bm.faces.new((v_mc, v_tip, v_mr))
+
+        rot = Euler((pitch - 0.5, rng.uniform(-0.25, 0.25), ang)).to_matrix().to_4x4()
+        xf = Matrix.Translation((math.cos(ang) * r0, math.sin(ang) * r0, z0)) @ rot
+        bmesh.ops.transform(bm, matrix=xf, verts=[v_base, v_ml, v_mc, v_mr, v_tip])
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return mesh
+
+
+def create_flower_umbel_mesh(name, umbel_count=12, spread=0.18, petal_sz=0.042, seed=2):
+    """Build dense rounded flower umbel pom-poms (geranium florets + petals) visible at courtyard scale."""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    for _ in range(umbel_count):
+        cx = rng.uniform(-spread, spread)
+        cy = rng.uniform(-spread, spread)
+        cz = rng.uniform(-0.02, 0.11)
+        # Central floret globe for lush volume + surrounding cupped petals
+        res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=petal_sz * 0.55)
+        bmesh.ops.translate(bm, vec=(cx, cy, cz), verts=res["verts"])
+        for p in range(5):
+            a = p * (math.pi * 2 / 5) + rng.uniform(-0.25, 0.25)
+            p_rot = Euler((rng.uniform(0.15, 0.45), 0, a)).to_matrix().to_4x4()
+            v0 = bm.verts.new((0, 0, 0))
+            v1 = bm.verts.new((-petal_sz * 0.55, petal_sz * 0.78, petal_sz * 0.22))
+            v2 = bm.verts.new((0, petal_sz * 1.15, petal_sz * 0.08))
+            v3 = bm.verts.new((petal_sz * 0.55, petal_sz * 0.78, petal_sz * 0.22))
+            bm.faces.new((v0, v1, v2, v3))
+            xf = Matrix.Translation((cx, cy, cz)) @ p_rot
+            bmesh.ops.transform(bm, matrix=xf, verts=[v0, v1, v2, v3])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return mesh
+
+
+def create_pot_template(name, mat):
+    bm = bmesh.new()
+    segs = 18
+    profile = [(0.105, 0.0), (0.145, 0.23), (0.158, 0.23), (0.162, 0.275), (0.142, 0.275), (0.135, 0.22)]
+    rings = [[bm.verts.new((math.cos(s * 2 * math.pi / segs) * r, math.sin(s * 2 * math.pi / segs) * r, z)) for s in range(segs)] for r, z in profile]
+    for k in range(len(rings) - 1):
+        for s in range(segs):
+            ns = (s + 1) % segs
+            bm.faces.new((rings[k][s], rings[k][ns], rings[k + 1][ns], rings[k + 1][s]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    mesh.materials.append(mat)
+    return mesh
+
+
+def create_cedar_spray_mesh(name="CedarSprayMesh"):
+    """Feathery flat-needle cedar/pine branchlet fan (casts lacy realistic shadows!)."""
+    rng = random.Random(909)
+    bm = bmesh.new()
+    for i in range(42):
+        ang = rng.uniform(-1.35, 1.35)
+        dist = rng.uniform(0.08, 0.85)
+        z = rng.uniform(-0.10, 0.14)
+        nl = rng.uniform(0.14, 0.28)
+        nw = rng.uniform(0.032, 0.055)
+        v0 = bm.verts.new((0, 0, 0))
+        v1 = bm.verts.new((-nw, nl * 0.5, 0.015))
+        v2 = bm.verts.new((0, nl, -0.02))
+        v3 = bm.verts.new((nw, nl * 0.5, 0.015))
+        bm.faces.new((v0, v1, v2, v3))
+        rot = Euler((rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), ang)).to_matrix().to_4x4()
+        xf = Matrix.Translation((math.sin(ang) * dist * 0.5, math.cos(ang) * dist, z)) @ rot
+        bmesh.ops.transform(bm, matrix=xf, verts=[v0, v1, v2, v3])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return mesh
+
+
+def build_organic_pine_canopy_and_trees(col, mats):
+    rng = random.Random(2026)
+    spray_mesh = create_cedar_spray_mesh()
+    spray_mesh.materials.append(mats["leaf_cedar"])
+
+    curve_data = bpy.data.curves.new("OverhangBoughs", type="CURVE")
+    curve_data.dimensions = "3D"
+    curve_data.bevel_depth = 0.14
+    curve_data.bevel_resolution = 4
+
+    boughs = [
+        [(-7.6, -5.8, 0.0), (-7.0, -5.2, 3.6), (-5.5, -4.6, 5.9), (-3.0, -4.4, 6.7), (-1.1, -4.2, 6.9)],
+        [(-6.8, -5.1, 4.1), (-5.0, -4.5, 5.4), (-3.2, -4.3, 5.7)],
+        [(-7.2, -5.3, 5.0), (-5.8, -5.0, 6.8), (-3.8, -4.8, 7.6), (-1.8, -4.7, 7.7)],
+    ]
+    foliage_pts = []
+    for pts in boughs:
+        sp = curve_data.splines.new("NURBS")
+        sp.points.add(len(pts) - 1)
+        for idx, pt in enumerate(pts):
+            sp.points[idx].co = (*pt, 1.0)
+        sp.use_endpoint_u = True
+        for k in range(1, len(pts)):
+            p0, p1 = Vector(pts[k - 1]), Vector(pts[k])
+            for t in (0.25, 0.55, 0.85, 1.0):
+                bp = p0.lerp(p1, t)
+                if bp.z > 4.2:
+                    for _ in range(7):
+                        off = Vector((rng.uniform(-0.8, 0.8), rng.uniform(-0.6, 0.6), rng.uniform(-0.35, 0.35)))
+                        foliage_pts.append((bp + off, rng.uniform(0.95, 1.55)))
+
+    bough_obj = bpy.data.objects.new("Overhang_Pine_Trunk", curve_data)
+    bough_obj.data.materials.append(mats["bark"])
+    link_obj(bough_obj, col)
+
+    for idx, (fp, sc) in enumerate(foliage_pts):
+        fobj = bpy.data.objects.new(f"Overhang_Foliage_{idx}", spray_mesh)
+        fobj.location = fp
+        fobj.rotation_euler = (rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, math.pi * 2))
+        fobj.scale = (sc, sc, sc)
+        link_obj(fobj, col)
+
+    # Background organic multi-branch Khasi pines framing the misty hills
+    bg_tree_coords = [(-14.5, 14.0, 0.5, 1.3), (-8.5, 17.5, 0.9, 1.4), (-1.5, 19.5, 1.1, 1.4), (6.5, 17.5, 0.9, 1.35), (12.5, 14.5, 0.6, 1.25)]
+    for tid, (tx, ty, tz, ts) in enumerate(bg_tree_coords):
+        tr_curve = bpy.data.curves.new(f"BgPineTrunk_{tid}", type="CURVE")
+        tr_curve.dimensions = "3D"
+        tr_curve.bevel_depth = 0.18 * ts
+        sp = tr_curve.splines.new("POLY")
+        h = 10.5 * ts
+        pts = [(tx, ty, tz), (tx + rng.uniform(-0.3, 0.3), ty, tz + h * 0.5), (tx + rng.uniform(-0.4, 0.4), ty, tz + h)]
+        sp.points.add(len(pts) - 1)
+        for i, p in enumerate(pts):
+            sp.points[i].co = (*p, 1.0)
+        tobj = bpy.data.objects.new(f"BgPine_{tid}", tr_curve)
+        tobj.data.materials.append(mats["bark"])
+        link_obj(tobj, col)
+
+        for tier in range(6):
+            bz = tz + h * (0.45 + tier * 0.10)
+            rad = (2.4 - tier * 0.25) * ts
+            for b in range(6):
+                ang = b * (math.pi * 2 / 6) + tier * 0.5
+                so = bpy.data.objects.new(f"BgPineSpray_{tid}_{tier}_{b}", spray_mesh)
+                so.location = (tx + math.cos(ang) * rad * 0.5, ty + math.sin(ang) * rad * 0.5, bz)
+                so.scale = (1.8 * ts, 1.8 * ts, 1.5 * ts)
+                so.rotation_euler = (0.15, 0, ang)
+                link_obj(so, col)
+
+
+# ==============================================================================
+# MAIN SCENE ASSEMBLY
+# ==============================================================================
+def build_scene():
+    clear_scene()
+    mats = build_materials()
+
+    c_env = get_col("Environment")
+    c_arch = get_col("Shillong_Heritage_House")
+    c_int = get_col("Interior_Furnishings")
+    c_garden = get_col("Garden_Pots_And_Flora")
+    c_lights = get_col("Lighting")
+
+    # 1. Courtyard, Left Stepped Entrance, Right Terraced Driveway & Rolling Pine Ridges Backdrop
+    make_box("Courtyard_Floor", (44.0, 32.0, 0.25), (0, -7.5, -0.125), c_env, mats["courtyard_moss"], bevel=0)
+    # Left & center entry steps (x = -7.2 .. 1.55) matching photo stairs cleanly without burying plant rack!
+    for s in range(3):
+        make_box(f"Courtyard_Step_{s}", (8.8, 1.55 - s * 0.28, 0.16), (-2.8, -5.55 + s * 0.42, 0.08 + s * 0.14), c_env, mats["courtyard_moss"], bevel=0.015)
+
+    bm_hill = bmesh.new()
+    bmesh.ops.create_grid(bm_hill, x_segments=48, y_segments=40, size=100.0)
+    for v in bm_hill.verts:
+        x, y = v.co.x, v.co.y
+        v.co.z = ((y - 9.0) * 0.26 + math.sin(x * 0.08) * math.cos(y * 0.08) * 3.8) if y > 9.0 else -0.4
+    hmesh = bpy.data.meshes.new("Khasi_Hills_Terrain")
+    bm_hill.to_mesh(hmesh)
+    bm_hill.free()
+    for p in hmesh.polygons:
+        p.use_smooth = True
+    hobj = bpy.data.objects.new("Khasi_Hills_Terrain", hmesh)
+    hobj.location = (0, 24.0, 0.0)
+    hobj.data.materials.append(mats["hills"])
+    link_obj(hobj, c_env)
+
+    # Neighboring Shillong roof edge on far right
+    make_box("Neighbor_Wall", (4.5, 4.0, 3.2), (10.8, 2.8, 1.6), c_env, mats["plaster"], bevel=0.02)
+    build_corrugated_roof_panel("Neighbor_Roof", 5.2, 2.6, (math.radians(22), 0.0, 0.0), (10.8, 1.5, 3.5), c_env, mats["maroon_roof"])
+
+    # 2. HOUSE SHELL WITH REAL RECESSED INTERIOR ROOMS & PIERCED WALL OPENINGS!
+    make_box("Left_Base_Plinth", (5.2, 7.6, 0.65), (-4.0, 1.0, 0.325), c_arch, mats["courtyard_moss"], bevel=0.02)
+    # Right terrace block + solid ground wall directly behind terrace (z = 0..2.92) so ZERO sky leaks under right sunroom!
+    make_box("Right_Terrace_Block", (6.0, 8.6, 1.68), (4.2, 0.6, 0.84), c_arch, mats["courtyard_moss"], bevel=0.02)
+    make_box("Right_Terrace_Slab", (6.2, 8.8, 0.16), (4.2, 0.55, 1.72), c_arch, mats["concrete_balustrade"], bevel=0.02)
+    make_box("Right_UnderSunroom_SolidWall", (5.1, 0.40, 1.35), (4.15, -2.95, 2.22), c_arch, mats["plaster"], bevel=0.015)
+
+    # Interior room enclosures (back walls, side walls, ceilings) so windows look into REAL lit rooms!
+    make_box("Left_BackWall", (5.0, 0.25, 4.9), (-3.9, 3.9, 3.0), c_arch, mats["interior_wall"])
+    make_box("Left_SideOuter", (0.25, 6.4, 4.9), (-6.15, 0.9, 3.0), c_arch, mats["plaster"], bevel=0.015)
+    make_box("Left_SideInner", (0.25, 6.4, 4.9), (-1.75, 0.9, 3.0), c_arch, mats["plaster"], bevel=0.015)
+    make_box("Left_Ceiling", (4.6, 6.4, 0.18), (-3.95, 0.9, 5.42), c_arch, mats["interior_wall"])
+
+    make_box("Right_BackWall", (5.2, 0.25, 3.4), (4.1, 3.6, 3.85), c_arch, mats["interior_wall"])
+    make_box("Right_SideOuter", (0.25, 7.2, 3.8), (6.5, 0.35, 3.60), c_arch, mats["plaster"], bevel=0.015)
+    make_box("Right_SideInner", (0.25, 7.2, 3.8), (1.85, 0.35, 3.60), c_arch, mats["plaster"], bevel=0.015)
+    make_box("Right_Ceiling", (4.9, 6.8, 0.18), (4.15, 0.35, 5.38), c_arch, mats["interior_wall"])
+
+    # Pierced Lower Left Bay Wall + Lower Bay Window + Positive-Pitch Drip Hood
+    build_wall_with_opening("Lower_Left_Front", 4.5, 2.25, 0.22, 2.35, 1.38, 0.0, 0.05, (-3.95, -2.25, 1.72), 0.0, c_arch, mats["plaster"])
+    build_window_bay("Lower_Bay_Win", 2.35, 1.38, (-3.95, -2.35, 1.77), 0.0, 3, c_arch, mats, with_curtain=True)
+    build_corrugated_roof_panel("Lower_Bay_Hood", 3.1, 0.95, (math.radians(18), 0.0, 0.0), (-3.95, -2.55, 2.66), c_arch, mats["maroon_roof"])
+
+    # Lower Recessed Entry Wall & White 6-Pane French Door
+    build_wall_with_opening("Lower_Center_Front", 3.6, 2.3, 0.22, 1.15, 2.05, -0.35, -0.1, (0.0, -0.82, 1.68), 0.0, c_arch, mats["plaster"])
+    build_window_bay("Lower_French_Door", 1.15, 2.05, (-0.35, -0.82, 1.58), 0.0, 2, c_arch, mats, with_curtain=False)
+    make_box("Lower_Door_Step", (1.6, 0.9, 0.25), (-0.35, -1.15, 0.62), c_arch, mats["concrete_balustrade"], bevel=0.015)
+
+    # Pierced Upper Left Wing Front Wall
+    build_wall_with_opening("Upper_Left_Front", 4.5, 2.55, 0.22, 2.25, 1.72, 0.2, 0.12, (-3.95, -2.25, 4.18), 0.0, c_arch, mats["plaster"])
+    build_window_bay("Upper_Left_Win", 2.25, 1.72, (-3.75, -2.28, 4.30), 0.0, 2, c_arch, mats, with_curtain=True)
+
+    # Pierced Upper Right Wing 4-Bay Sun-Room Front Wall
+    build_wall_with_opening("Upper_Right_Front", 4.8, 2.65, 0.22, 3.65, 1.62, 0.0, 0.12, (4.15, -3.08, 4.10), 0.0, c_arch, mats["plaster"])
+    build_window_bay("Upper_Right_FrontWin", 3.65, 1.62, (4.15, -3.12, 4.22), 0.0, 4, c_arch, mats, with_curtain=True)
+
+    # Assam-Type Vertical & Horizontal Timber Battens
+    for bx in (-6.15, -4.95, -2.5, -1.72, 1.78, 2.22, 6.45):
+        y_pos = -3.09 if bx > 1.7 else -2.26
+        make_box(f"Batten_V_{bx:.1f}", (0.06, 0.05, 4.65 if bx < 1.7 else 2.65), (bx, y_pos, 3.05 if bx < 1.7 else 4.10), c_arch, mats["white_wood"], bevel=0.004)
+    make_box("Belt_Course_Left", (4.5, 0.08, 0.11), (-3.95, -2.28, 2.86), c_arch, mats["white_wood"], bevel=0.008)
+    make_box("Belt_Course_Right", (4.8, 0.08, 0.11), (4.15, -3.10, 2.84), c_arch, mats["white_wood"], bevel=0.008)
+
+    # Central Recessed Upper Veranda Porch + Open French Doors (warm glowing interior room behind!)
+    make_box("Upper_Center_BackWall", (3.8, 0.22, 2.75), (0.0, 2.6, 4.15), c_arch, mats["interior_wall"])
+    make_box("Upper_Center_Floor", (4.0, 4.6, 0.18), (0.0, 0.2, 2.76), c_arch, mats["concrete_balustrade"], bevel=0.01)
+    make_box("Upper_Center_WallL", (0.2, 4.2, 2.65), (-1.75, 0.3, 4.15), c_arch, mats["plaster"], bevel=0.01)
+    make_box("Upper_Center_WallR", (0.2, 4.2, 2.65), (1.75, 0.3, 4.15), c_arch, mats["plaster"], bevel=0.01)
+
+    # Veranda wall pierced for left window, open center doorway, right window
+    make_box("Veranda_TopHeader", (3.6, 0.18, 0.52), (0.0, -1.65, 5.20), c_arch, mats["plaster"])
+    make_box("Veranda_SillL", (1.2, 0.18, 0.55), (-1.15, -1.65, 3.05), c_arch, mats["plaster"])
+    make_box("Veranda_SillR", (1.2, 0.18, 0.55), (1.15, -1.65, 3.05), c_arch, mats["plaster"])
+    build_window_bay("Veranda_WinL", 1.12, 1.65, (-1.12, -1.65, 4.18), 0.0, 2, c_arch, mats, with_curtain=True)
+    build_window_bay("Veranda_WinR", 1.12, 1.65, (1.12, -1.65, 4.18), 0.0, 2, c_arch, mats, with_curtain=True)
+    make_box("Entry_DoorFrameL", (0.07, 0.14, 2.2), (-0.52, -1.65, 3.92), c_arch, mats["white_wood"])
+    make_box("Entry_DoorFrameR", (0.07, 0.14, 2.2), (0.52, -1.65, 3.92), c_arch, mats["white_wood"])
+    make_box("Entry_Leaf_Open", (0.52, 0.05, 2.12), (0.38, -1.42, 3.88), c_arch, mats["white_wood"], rot=(0, 0, math.radians(-58)))
+
+    # 3. CURVED HORSESHOE BALCONY, STAIRCASE & CAST-CONCRETE BALUSTRADES
+    baluster_mesh = create_baluster_mesh()
+    bm_balc = bmesh.new()
+    segs, arc_r, cx_b, cy_b, bz = 20, 1.48, -0.35, -2.05, 2.75
+    all_pts = [(-1.82, -1.55), (1.12, -1.55)] + [(cx_b + math.cos(math.pi * i / segs) * arc_r, cy_b - math.sin(math.pi * i / segs) * arc_r) for i in range(segs + 1)]
+    tv = [bm_balc.verts.new((px, py, bz)) for px, py in all_pts]
+    bv = [bm_balc.verts.new((px, py, bz - 0.18)) for px, py in all_pts]
+    bm_balc.faces.new(tv)
+    bm_balc.faces.new(bv[::-1])
+    for i in range(len(all_pts)):
+        ni = (i + 1) % len(all_pts)
+        bm_balc.faces.new((bv[i], bv[ni], tv[ni], tv[i]))
+    bmesh.ops.recalc_face_normals(bm_balc, faces=bm_balc.faces)
+    balc_mesh = bpy.data.meshes.new("Curved_Balcony_Slab")
+    bm_balc.to_mesh(balc_mesh)
+    bm_balc.free()
+    balc_obj = bpy.data.objects.new("Curved_Balcony_Slab", balc_mesh)
+    balc_obj.data.materials.append(mats["concrete_balustrade"])
+    add_bevel(balc_obj, 0.015)
+    link_obj(balc_obj, c_arch)
+
+    make_box("Balcony_Support_Col", (0.20, 0.20, 2.55), (-0.35, -3.35, 1.38), c_arch, mats["concrete_balustrade"], bevel=0.02)
+
+    for i in range(0, segs + 1, 2):
+        ang = math.pi * i / segs
+        bx, by = cx_b + math.cos(ang) * (arc_r - 0.12), cy_b - math.sin(ang) * (arc_r - 0.12)
+        if bx > 0.45 and by > -2.35:
+            continue
+        bo = bpy.data.objects.new(f"CurveBal_{i}", baluster_mesh)
+        bo.location = (bx, by, bz + 0.02)
+        bo.data.materials.append(mats["concrete_balustrade"])
+        link_obj(bo, c_arch)
+
+    arc_curve = bpy.data.curves.new("CurvedBalconyRail", type="CURVE")
+    arc_curve.dimensions = "3D"
+    arc_curve.bevel_depth = 0.08
+    sp = arc_curve.splines.new("POLY")
+    rail_pts = [(cx_b + math.cos(math.pi * i / segs) * (arc_r - 0.12), cy_b - math.sin(math.pi * i / segs) * (arc_r - 0.12), bz + 0.82) for i in range(4, segs + 1)]
+    sp.points.add(len(rail_pts) - 1)
+    for idx, rp in enumerate(rail_pts):
+        sp.points[idx].co = (*rp, 1.0)
+    rail_obj = bpy.data.objects.new("Curved_Balcony_Rail", arc_curve)
+    rail_obj.data.materials.append(mats["concrete_balustrade"])
+    link_obj(rail_obj, c_arch)
+
+    for st in range(11):
+        t = st / 10.0
+        make_box(f"Stair_Tread_{st}", (1.18, 0.28, 0.16), (0.85, -4.55 + t * 2.45, 0.56 + t * 2.12), c_arch, mats["courtyard_moss"], bevel=0.01)
+
+    stair_angle = math.atan2(2.12, 2.45)
+    stair_len = math.hypot(2.45, 2.12)
+    for side_x in (0.24, 1.44):
+        make_box(f"Stair_Stringer_{side_x:.2f}", (0.14, stair_len, 0.22), (side_x, -3.32, 1.62), c_arch, mats["concrete_balustrade"], rot=(stair_angle, 0, 0), bevel=0.012)
+        make_box(f"Stair_Handrail_{side_x:.2f}", (0.16, stair_len + 0.12, 0.11), (side_x, -3.32, 2.48), c_arch, mats["concrete_balustrade"], rot=(stair_angle, 0, 0), bevel=0.015)
+        for bi in range(8):
+            bt = (bi + 0.5) / 8.0
+            bo = bpy.data.objects.new(f"StairBal_{side_x:.2f}_{bi}", baluster_mesh)
+            bo.location = (side_x, -4.52 + bt * 2.4, 0.62 + bt * 2.12)
+            bo.data.materials.append(mats["concrete_balustrade"])
+            link_obj(bo, c_arch)
+
+    for pid, ploc in enumerate([(0.24, -4.62, 0.55), (1.44, -4.62, 0.55), (1.58, -3.72, 1.68), (6.95, -3.72, 1.68)]):
+        make_box(f"Terrace_Pier_{pid}", (0.28, 0.28, 1.12), (ploc[0], ploc[1], ploc[2] + 0.56), c_arch, mats["concrete_balustrade"], bevel=0.018)
+        make_box(f"Terrace_PierCap_{pid}", (0.34, 0.34, 0.08), (ploc[0], ploc[1], ploc[2] + 1.15), c_arch, mats["concrete_balustrade"], bevel=0.015)
+
+    build_balustrade_run("Front_Terrace_Bal", (1.68, -3.72), (6.88, -3.72), 1.72, baluster_mesh, c_arch, mats)
+
+    for gx in (0.38, 0.52, 0.66, 0.80, 0.94, 1.08, 1.22):
+        make_box(f"Gate_Bar_{gx:.2f}", (0.022, 0.022, 1.12), (gx, -4.62, 1.12), c_arch, mats["iron"], bevel=0.002)
+    make_box("Gate_Rail_Top", (0.98, 0.03, 0.03), (0.80, -4.62, 1.62), c_arch, mats["iron"], bevel=0.002)
+    make_box("Gate_Rail_Bot", (0.98, 0.03, 0.03), (0.80, -4.62, 0.72), c_arch, mats["iron"], bevel=0.002)
+
+    # 4. TWIN MAROON GABLE ROOFS + SNAPPED VERANDA FASCIA
+    build_pitched_wing_roof("LeftWingRoof", 4.9, 6.8, 5.48, (-3.95, 0.85), c_arch, mats, pitch=25.0)
+    build_pitched_wing_roof("RightWingRoof", 5.2, 7.2, 5.44, (4.15, 0.45), c_arch, mats, pitch=25.0)
+
+    # Central veranda sloping corrugated roof (+veranda_pitch tilts -Y DOWN toward camera cleanly!)
+    veranda_pitch = 13.0
+    veranda_len = 4.6
+    vz_c, vy_c = 5.42, -0.35
+    build_corrugated_roof_panel("Center_Veranda_Roof", 4.1, veranda_len, (math.radians(veranda_pitch), 0.0, 0.0), (0.0, vy_c, vz_c), c_arch, mats["maroon_roof"])
+    front_eave_y = vy_c - math.cos(math.radians(veranda_pitch)) * (veranda_len * 0.5)
+    front_eave_z = vz_c - math.sin(math.radians(veranda_pitch)) * (veranda_len * 0.5)
+    make_box("Center_Veranda_Fascia", (4.1, 0.06, 0.13), (0.0, front_eave_y, front_eave_z - 0.05), c_arch, mats["white_wood"])
+    for ri in range(7):
+        rx = -1.65 + ri * 0.55
+        make_box(f"Center_Rafter_{ri}", (0.055, veranda_len * 0.96, 0.09), (rx, vy_c, vz_c - 0.06), c_arch, mats["white_wood"], rot=(math.radians(veranda_pitch), 0, 0))
+
+    make_box("Downspout_Right", (0.08, 0.08, 3.6), (6.45, -3.15, 3.55), c_arch, mats["maroon_roof"], bevel=0.02)
+
+    # 5. FURNISHED WARM INTERIOR + SOFT CEILING AREA LIGHTS (no distracting floating orbs!)
+    make_box("Interior_Floor_Upper", (11.5, 6.2, 0.12), (0.1, 0.8, 2.84), c_int, mats["interior_floor"], bevel=0.005)
+    make_box("Interior_Floor_Lower", (5.0, 5.6, 0.12), (-3.8, 0.8, 0.68), c_int, mats["interior_floor"], bevel=0.005)
+
+    for lid, lpos in enumerate([(-3.8, -0.8, 4.25), (0.0, 0.25, 4.25), (4.15, -1.25, 4.25), (-3.95, -0.95, 1.95)]):
+        ldata = bpy.data.lights.new(name=f"IntLight_{lid}", type="POINT")
+        ldata.shadow_soft_size = 0.55
+        ldata.energy = 260.0
+        ldata.color = (1.0, 0.72, 0.36)
+        lobj = bpy.data.objects.new(name=f"IntLight_{lid}", object_data=ldata)
+        lobj.location = lpos
+        # Hide bare light emitter sphere from glass transmission/glossy rays so curtains & walls glow cleanly!
+        lobj.visible_glossy = False
+        lobj.visible_transmission = False
+        link_obj(lobj, c_lights)
+
+    # Single small classic brass porch lantern in the open central gallery doorway
+    make_box("Porch_Lantern_Stem", (0.03, 0.03, 0.45), (-0.1, -0.5, 4.95), c_int, mats["iron"], bevel=0.002)
+    make_box("Porch_Lantern_Glow", (0.14, 0.14, 0.22), (-0.1, -0.5, 4.65), c_int, mats["lamp_glow"], bevel=0.02)
+
+    make_box("Interior_Sofa", (2.2, 0.85, 0.72), (4.1, -1.2, 3.25), c_int, mats["dark_wood"], bevel=0.04)
+    make_box("Interior_Table", (1.3, 0.7, 0.42), (-3.6, -0.7, 3.08), c_int, mats["interior_floor"], bevel=0.02)
+
+    # 6. BOTANICAL GARDEN — LUSH FULL GERANIUM POTS ON 3-TIER WROUGHT-IRON RACK, WHITE SHRUB & PINE CANOPY
+    rng = random.Random(77)
+    pot_tc = create_pot_template("Pot_Terracotta_Mesh", mats["pot_terracotta"])
+    pot_tl = create_pot_template("Pot_Teal_Mesh", mats["pot_teal"])
+
+    leaf_variants = [
+        create_leaf_cluster_mesh(f"LeafCluster_{k}", leaf_count=76, spread_r=0.27, spread_h=0.24, leaf_len=0.16, leaf_w=0.088, seed=10 + k)
+        for k in range(3)
+    ]
+    for lm in leaf_variants:
+        lm.materials.append(mats["leaf_deep"])
+
+    bloom_red = create_flower_umbel_mesh("Blooms_Red", umbel_count=15, spread=0.21, petal_sz=0.044, seed=31)
+    bloom_red.materials.append(mats["flower_red"])
+    bloom_pink = create_flower_umbel_mesh("Blooms_Pink", umbel_count=15, spread=0.21, petal_sz=0.042, seed=32)
+    bloom_pink.materials.append(mats["flower_pink"])
+    bloom_white = create_flower_umbel_mesh("Blooms_White", umbel_count=14, spread=0.20, petal_sz=0.038, seed=33)
+    bloom_white.materials.append(mats["flower_white"])
+    bloom_choices = [bloom_red, bloom_pink, bloom_red, bloom_white]
+
+    def place_potted_plant(idx, loc, scale, pot_mesh):
+        root = bpy.data.objects.new(f"FlowerPot_{idx}", pot_mesh)
+        root.location = loc
+        root.scale = (scale, scale, scale)
+        link_obj(root, c_garden)
+
+        lo = bpy.data.objects.new(f"PotLeaves_{idx}", rng.choice(leaf_variants))
+        lo.parent = root
+        lo.location = (0, 0, 0.25)
+        lo.rotation_euler = (0, 0, rng.uniform(0, math.pi * 2))
+        link_obj(lo, c_garden)
+
+        fo = bpy.data.objects.new(f"PotBlooms_{idx}", rng.choice(bloom_choices))
+        fo.parent = root
+        fo.location = (0, 0, 0.42)
+        fo.rotation_euler = (0, 0, rng.uniform(0, math.pi * 2))
+        link_obj(fo, c_garden)
+
+    # Wrought-iron 3-tier stepped shelf rails on the right retaining wall (x = 1.65..6.85)
+    for rack_z, rack_y in ((0.14, -4.35), (0.68, -4.15), (1.22, -3.95)):
+        make_box(f"PlantRack_Bar_{rack_z:.2f}", (5.3, 0.04, 0.04), (4.25, rack_y, rack_z), c_garden, mats["iron"], bevel=0.002)
+    for post_x in (1.7, 3.4, 5.1, 6.8):
+        make_box(f"PlantRack_Post_{post_x:.1f}", (0.035, 0.035, 1.35), (post_x, -4.15, 0.68), c_garden, mats["iron"], bevel=0.002)
+
+    pot_idx = 0
+    for row_z, row_y in ((0.06, -4.35), (0.64, -4.15), (1.18, -3.95)):
+        for px in [1.75 + k * 0.48 for k in range(11)]:
+            pmesh = pot_tc if row_z > 0.3 or rng.random() > 0.25 else pot_tl
+            place_potted_plant(pot_idx, (px + rng.uniform(-0.04, 0.04), row_y + rng.uniform(-0.03, 0.03), row_z), rng.uniform(1.0, 1.22), pmesh)
+            pot_idx += 1
+
+    # Pots rising neatly beside the staircase + right retaining wall stairs
+    for st in range(7):
+        t = st / 6.0
+        px = 0.05 if st < 3 else 1.55
+        place_potted_plant(pot_idx, (px, -4.3 + t * 1.9, 0.56 + t * 1.35), rng.uniform(0.95, 1.15), pot_tl if st % 2 == 0 else pot_tc)
+        pot_idx += 1
+
+    # Small teal pots lined on the upper curved concrete balcony sill
+    for bx in (-1.35, -0.98, -0.58, -0.18):
+        place_potted_plant(pot_idx, (bx, -3.12, 2.77), 0.72, pot_tl)
+        pot_idx += 1
+
+    # Lush front courtyard flower pots flanking the left steps (z matches concrete step tops cleanly!)
+    for fx, fy, fz in [(-5.1, -4.85, 0.36), (-4.1, -5.15, 0.22), (-3.1, -5.50, 0.08), (-1.9, -4.90, 0.36), (-0.7, -5.52, 0.08), (0.15, -5.15, 0.22)]:
+        place_potted_plant(pot_idx, (fx, fy, fz), rng.uniform(1.12, 1.42), pot_tl if fx < -1.0 else pot_tc)
+        pot_idx += 1
+
+    # Dense billowing left garden flowering shrub
+    bush_leaf_mesh = create_leaf_cluster_mesh("Bush_Leaf_Tuft", leaf_count=72, spread_r=0.42, spread_h=0.40, leaf_len=0.15, leaf_w=0.07, seed=55)
+    bush_leaf_mesh.materials.append(mats["leaf_deep"])
+    bush_bloom_mesh = create_flower_umbel_mesh("Bush_White_Umbel", umbel_count=20, spread=0.30, petal_sz=0.032, seed=56)
+    bush_bloom_mesh.materials.append(mats["flower_white"])
+
+    bush_center = Vector((-4.5, -3.55, 1.52))
+    for i in range(62):
+        ang = rng.uniform(0, math.pi * 2)
+        rad = rng.uniform(0.05, 1.25)
+        bz = rng.uniform(-0.90, 1.25)
+        pos = bush_center + Vector((math.cos(ang) * rad, math.sin(ang) * rad * 0.72, bz))
+        bo = bpy.data.objects.new(f"BushTuft_{i}", bush_leaf_mesh)
+        bo.location = pos
+        bo.rotation_euler = (rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, math.pi * 2))
+        sc = rng.uniform(1.05, 1.55)
+        bo.scale = (sc, sc, sc)
+        link_obj(bo, c_garden)
+        fl = bpy.data.objects.new(f"BushBloom_{i}", bush_bloom_mesh)
+        fl.location = pos + Vector((0, -0.16, 0.10))
+        fl.rotation_euler = (rng.uniform(-0.4, 0.4), 0, rng.uniform(0, math.pi * 2))
+        link_obj(fl, c_garden)
+
+    build_organic_pine_canopy_and_trees(c_garden, mats)
+
+    # 7. WORLD SKY & CAMERA FLYTHROUGH (Pulled back cleanly so full twin maroon roofs + stairs fit!)
+    world = bpy.data.worlds.new("Shillong_World")
+    world.use_nodes = True
+    bpy.context.scene.world = world
+    wnt = world.node_tree
+    wnt.nodes.clear()
+    out_w = wnt.nodes.new("ShaderNodeOutputWorld")
+    bg_w = wnt.nodes.new("ShaderNodeBackground")
+    sky_w = wnt.nodes.new("ShaderNodeTexSky")
+    sky_w.sky_type = "MULTIPLE_SCATTERING"
+    sky_w.sun_disc = True
+    sky_w.air_density = 1.2
+    sky_w.aerosol_density = 1.3
+    sky_w.ground_albedo = 0.24
+    wnt.links.new(sky_w.outputs["Color"], bg_w.inputs["Color"])
+    wnt.links.new(bg_w.outputs["Background"], out_w.inputs["Surface"])
+
+    target = bpy.data.objects.new("Cam_Target", None)
+    target.location = (0.1, -0.8, 3.35)
+    link_obj(target, c_env)
+
+    cam_curve_data = bpy.data.curves.new("Flythrough_Path", type="CURVE")
+    cam_curve_data.dimensions = "3D"
+    sp_c = cam_curve_data.splines.new("NURBS")
+    # Wider hero framing capturing FULL twin pitched maroon roofs + overhanging pines + terraced flower pots!
+    cam_pts = [
+        (-2.6, -15.6, 2.35),   # Frame 1: Reference-inspired low courtyard three-quarter angle
+        (0.4, -14.8, 2.75),    # Frame 16: Center sweep across terracotta pots & curved balcony
+        (4.2, -14.2, 3.25),    # Frame 32: Three-quarter architectural sweep past right terrace
+        (8.6, -14.5, 4.10),    # Frame 48: Elevated panoramic view showing both wings + Shillong hills
+    ]
+    sp_c.points.add(len(cam_pts) - 1)
+    for i, cp in enumerate(cam_pts):
+        sp_c.points[i].co = (*cp, 1.0)
+    sp_c.use_endpoint_u = True
+    sp_c.order_u = 4
+
+    cam_path = bpy.data.objects.new("Flythrough_Path", cam_curve_data)
+    link_obj(cam_path, c_env)
+
+    cam_data = bpy.data.cameras.new("Hero_Cam")
+    cam_data.lens = 28.0
+    cam_data.sensor_width = 36.0
+    cam_data.dof.use_dof = True
+    cam_data.dof.focus_object = target
+    cam_data.dof.aperture_fstop = 7.1
+    cam_obj = bpy.data.objects.new("Hero_Cam", cam_data)
+    link_obj(cam_obj, c_env)
+    bpy.context.scene.camera = cam_obj
+
+    c_follow = cam_obj.constraints.new(type="FOLLOW_PATH")
+    c_follow.target = cam_path
+    c_follow.use_fixed_location = True
+    c_track = cam_obj.constraints.new(type="TRACK_TO")
+    c_track.target = target
+    c_track.track_axis = "TRACK_NEGATIVE_Z"
+    c_track.up_axis = "UP_Y"
+
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 48
+    c_follow.offset_factor = 0.0
+    c_follow.keyframe_insert(data_path="offset_factor", frame=1)
+    c_follow.offset_factor = 1.0
+    c_follow.keyframe_insert(data_path="offset_factor", frame=48)
+    if cam_obj.animation_data and cam_obj.animation_data.action:
+        for layer in cam_obj.animation_data.action.layers:
+            for strip in layer.strips:
+                for ch_bag in strip.channelbags:
+                    for fc in ch_bag.fcurves:
+                        for kp in fc.keyframe_points:
+                            kp.interpolation = "BEZIER"
+
+    porch_ldata = bpy.data.lights.new(name="Porch_Light", type="POINT")
+    porch_ldata.energy = 120.0
+    porch_ldata.color = (1.0, 0.74, 0.42)
+    porch_ldata.shadow_soft_size = 0.35
+    porch_lobj = bpy.data.objects.new(name="Porch_Light", object_data=porch_ldata)
+    porch_lobj.location = (0.0, -2.0, 4.35)
+    link_obj(porch_lobj, c_lights)
+
+    return mats, sky_w, bg_w, c_lights
+
+
+def apply_mood(mood, sky_w, bg_w, c_lights, mats=None):
+    scene = bpy.context.scene
+    curtain_emit = 0.0
+    if mood == "morning":
+        curtain_emit = 0.0
+        sky_w.sun_elevation = math.radians(42.0)
+        sky_w.sun_rotation = math.radians(142.0)
+        sky_w.air_density = 0.92
+        sky_w.aerosol_density = 0.45
+        bg_w.inputs["Strength"].default_value = 0.85
+        scene.view_settings.exposure = -0.95
+        for obj in c_lights.objects:
+            if obj.type == "LIGHT":
+                obj.data.energy = 110.0 if "IntLight" in obj.name else 30.0
+    elif mood == "golden":
+        curtain_emit = 0.18
+        sky_w.sun_elevation = math.radians(18.0)
+        sky_w.sun_rotation = math.radians(126.0)
+        sky_w.air_density = 1.35
+        sky_w.aerosol_density = 1.75
+        bg_w.inputs["Strength"].default_value = 0.90
+        scene.view_settings.exposure = -0.62
+        for obj in c_lights.objects:
+            if obj.type == "LIGHT":
+                obj.data.energy = 420.0 if "IntLight" in obj.name else 130.0
+    elif mood == "dusk":
+        curtain_emit = 1.45
+        sky_w.sun_elevation = math.radians(-2.2)
+        sky_w.sun_rotation = math.radians(115.0)
+        sky_w.air_density = 1.75
+        sky_w.aerosol_density = 1.5
+        bg_w.inputs["Strength"].default_value = 0.24
+        scene.view_settings.exposure = 0.25
+        for obj in c_lights.objects:
+            if obj.type == "LIGHT":
+                obj.data.energy = 1350.0 if "IntLight" in obj.name else 320.0
+
+    if mats and "curtain" in mats and mats["curtain"].node_tree:
+        princ = mats["curtain"].node_tree.nodes.get("Curtain_Princ")
+        if princ and "Emission Strength" in princ.inputs:
+            princ.inputs["Emission Strength"].default_value = curtain_emit
+
+
+def main():
+    args = parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    setup_cycles(samples=args.samples, width=args.width, height=args.height)
+    mats, sky_w, bg_w, c_lights = build_scene()
+
+    blend_path = os.path.join(os.path.dirname(__file__), "shillong_villa.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    print(f"SAVED_BLEND: {blend_path}")
+
+    scene = bpy.context.scene
+    if args.mode == "save":
+        return
+
+    if args.mode == "lookdev":
+        for mood, frame in (("morning", 1), ("golden", 24), ("dusk", 38)):
+            apply_mood(mood, sky_w, bg_w, c_lights, mats)
+            scene.frame_set(frame)
+            out_file = os.path.join(args.out, f"lookdev6_{mood}_f{frame:02d}.png")
+            scene.render.filepath = out_file
+            t0 = time.time()
+            bpy.ops.render.render(write_still=True)
+            print(f"RENDERED_LOOKDEV {mood} f{frame}: {time.time() - t0:.2f}s -> {out_file}")
+    elif args.mode == "stills":
+        for mood, frame in (("morning", 6), ("golden", 28), ("dusk", 40)):
+            apply_mood(mood, sky_w, bg_w, c_lights, mats)
+            scene.frame_set(frame)
+            out_file = os.path.join(args.out, f"still-{mood}.png")
+            scene.render.filepath = out_file
+            t0 = time.time()
+            bpy.ops.render.render(write_still=True)
+            print(f"RENDERED_STILL {mood}: {time.time() - t0:.2f}s -> {out_file}")
+    elif args.mode == "sequence":
+        apply_mood("golden", sky_w, bg_w, c_lights, mats)
+        frames_dir = os.path.join(args.out, "frames")
+        os.makedirs(frames_dir, exist_ok=True)
+        for f in range(1, 49):
+            scene.frame_set(f)
+            scene.render.filepath = os.path.join(frames_dir, f"frame_{f:02d}.png")
+            t0 = time.time()
+            bpy.ops.render.render(write_still=True)
+            print(f"FRAME {f:02d}/48: {time.time() - t0:.2f}s")
+
+
+if __name__ == "__main__":
+    main()

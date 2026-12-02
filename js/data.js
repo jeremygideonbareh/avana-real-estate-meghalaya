@@ -65,7 +65,7 @@ export const LOCATIONS = [
     subtitle: "Nazareth Hospital, ICFAI University & Pine-Flanked Plots",
     landmark: "Nazareth · ICFAI · Lavee's Pool House",
     priceRange: "₹200 – ₹1,400 / sq ft",
-    heroImage: "./assets/generated/shillong-new-shillong-road.jpg",
+    heroImage: "./assets/instagram/clean/DgHK5lTRo2T.jpg",
     baseViews: 3680,
     igEngagementWeight: 15,
     demandNote: "High residential plot inquiry volume"
@@ -77,7 +77,7 @@ export const LOCATIONS = [
     subtitle: "Prime Urban Road Frontage Near BDW School & Market",
     landmark: "1 min from Market & BDW School",
     priceRange: "₹6.50 Cr Flagship Plot",
-    heroImage: "./assets/generated/shillong-umpling-villa.jpg",
+    heroImage: "./assets/instagram/clean/DgJRWPCybkl.jpg",
     baseViews: 2980,
     igEngagementWeight: 9,
     demandNote: "Rare main-road commercial frontage"
@@ -101,7 +101,7 @@ export const LOCATIONS = [
     subtitle: "Terraced Hillside Plots Behind Woodland Institute of Nursing",
     landmark: "1 min from Laitkor Main Road",
     priceRange: "₹990 / sq ft",
-    heroImage: "./assets/generated/shillong-upper-plateau.jpg",
+    heroImage: "./assets/instagram/clean/DgJPpE_Ssvd.jpg",
     baseViews: 2290,
     igEngagementWeight: 5,
     demandNote: "Urgent sale opportunity near main road"

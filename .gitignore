@@ -3,3 +3,7 @@ Thumbs.db
 __pycache__/
 scripts/
 *.log
+blender/*.blend
+blender/*.blend1
+blender/lookdev/
+blender/out/

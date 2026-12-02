@@ -80,17 +80,27 @@ function renderTrendingLocations() {
     })
     .join("");
 
-  track.querySelectorAll("[data-filter-loc]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  if (!track.dataset.filterBound) {
+    track.dataset.filterBound = "1";
+    track.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-filter-loc]");
+      if (!btn) return;
       const locId = btn.getAttribute("data-filter-loc");
+      if (!locId) return;
       ViewTracker.recordLocationView(locId);
       state.activeLocation = locId;
+      state.activeCategory = "all";
+      state.searchQuery = "";
+      const sInput = document.getElementById("property-search-input");
+      if (sInput) sInput.value = "";
+      document.querySelectorAll("[data-cat]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-cat") === "all"));
       updateLiveViewCounters();
       renderLocationChips();
       renderProperties();
+      refreshScrollTriggers();
       scrollToTarget("#properties");
     });
-  });
+  }
 }
 
 function updateLiveViewCounters() {
@@ -112,7 +122,7 @@ function renderLocationChips() {
   const totalCount = PROPERTIES.length;
 
   const allChip = `
-    <button type="button" class="filter-chip ${state.activeLocation === "all" ? "is-active" : ""}" data-chip-loc="all">
+    <button type="button" class="filter-chip ${state.activeLocation === "all" ? "is-active" : ""}" data-chip-loc="all" aria-pressed="${state.activeLocation === "all"}">
       All Shillong <span class="chip-views">(${totalCount})</span>
     </button>
   `;
@@ -120,7 +130,7 @@ function renderLocationChips() {
   const locChips = ranked
     .map(
       (loc, idx) => `
-      <button type="button" class="filter-chip ${state.activeLocation === loc.id ? "is-active" : ""}" data-chip-loc="${loc.id}">
+      <button type="button" class="filter-chip ${state.activeLocation === loc.id ? "is-active" : ""}" data-chip-loc="${loc.id}" aria-pressed="${state.activeLocation === loc.id}">
         ${idx === 0 ? `<i class="ph-fill ph-fire" aria-hidden="true"></i>` : ""}
         ${loc.shortName}
         <span class="chip-views">· ${loc.liveViews.toLocaleString("en-IN")}</span>
@@ -602,18 +612,21 @@ function initConcierge() {
 }
 
 function initNavigationAndModals() {
+  const siteHeader = document.getElementById("site-header");
   const hamBtn = document.getElementById("hamburger-btn");
   const mobileMenu = document.getElementById("mobile-menu");
 
   function closeMobileMenu() {
     hamBtn?.classList.remove("is-open");
     mobileMenu?.classList.remove("is-open");
+    siteHeader?.classList.remove("is-menu-open");
     hamBtn?.setAttribute("aria-expanded", "false");
   }
 
   hamBtn?.addEventListener("click", () => {
     const isNowOpen = mobileMenu?.classList.toggle("is-open");
     hamBtn.classList.toggle("is-open", Boolean(isNowOpen));
+    siteHeader?.classList.toggle("is-menu-open", Boolean(isNowOpen));
     hamBtn.setAttribute("aria-expanded", String(Boolean(isNowOpen)));
   });
 

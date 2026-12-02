@@ -26,12 +26,10 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
 
-    <!-- ES Module Import Map: Three.js r186, GSAP 3.12, Lenis -->
+    <!-- ES Module Import Map: GSAP 3.12, Lenis -->
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
           "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.7/index.js",
           "gsap/ScrollTrigger": "https://cdn.jsdelivr.net/npm/gsap@3.12.7/ScrollTrigger.js",
           "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.mjs"
@@ -77,7 +75,7 @@
         <div class="header-actions">
           <button type="button" id="header-shortlist-btn" class="shortlist-pill is-hidden" aria-label="Open saved shortlist">
             <i class="ph-fill ph-bookmark-simple"></i>
-            <span>Saved</span>
+            <span class="shortlist-label">Saved</span>
             <span id="header-shortlist-count" class="shortlist-count">0</span>
           </button>
 
@@ -298,26 +296,27 @@
       </section>
 
       <!-- ================================================================
-           4. INTERACTIVE 3D SHILLONG HILLSIDE BUNGALOW (THREE.JS PBR)
+           4. PHOTOREALISTIC BLENDER CYCLES SHILLONG HERITAGE HOUSE FLYTHROUGH
            ================================================================ -->
-      <section id="villa-3d" class="villa-3d-section" aria-label="Interactive 3D Shillong Residence">
-        <div id="villa-3d-stage" class="villa-3d-stage" data-mood="morning">
+      <section id="villa-3d" class="villa-3d-section" aria-label="Photorealistic 3D Shillong Heritage Residence">
+        <div id="villa-3d-stage" class="villa-3d-stage" data-mood="golden">
           <canvas id="shillong-3d-canvas"></canvas>
 
           <div class="villa-3d-hud">
             <div class="villa-3d-top">
               <div class="villa-3d-badge-card">
-                <span class="eyebrow-pill" style="margin-bottom:0.65rem;">3D Architectural Study · Zero High-Rises</span>
+                <span class="eyebrow-pill" style="margin-bottom:0.65rem;">Blender Cycles · Shillong Heritage Study</span>
                 <h2 style="margin:0; font-family:var(--font-display); font-size:clamp(1.35rem,2.4vw,1.95rem); line-height:1.12; letter-spacing:-0.025em;">
-                  Built for Shillong's Pine Ridges
+                  Assam-Type Pine &amp; Lime-Plaster Residence
                 </h2>
                 <p class="villa-3d-card-desc">
-                  Pitched standing-seam roofs, oiled Shillong pinewood eaves, and dressed Khasi stone plinths crafted for highland terrain.
+                  Ray-traced CGI roofs, cast-concrete horseshoe balconies, terraced geranium gardens, and highland cedar shade built to match authentic Shillong residential architecture.
                 </p>
               </div>
 
-              <div class="mood-switcher" role="group" aria-label="3D Lighting Atmosphere">
-                <button type="button" class="mood-btn is-active" data-mood="morning">Morning Mist</button>
+              <div class="mood-switcher" role="group" aria-label="Cycles Lighting & Camera Mode">
+                <button type="button" class="mood-btn is-active" data-mood="flythrough">3D Flythrough</button>
+                <button type="button" class="mood-btn" data-mood="morning">Morning Mist</button>
                 <button type="button" class="mood-btn" data-mood="golden">Golden Hour</button>
                 <button type="button" class="mood-btn" data-mood="dusk">Shillong Dusk</button>
               </div>
@@ -325,19 +324,19 @@
 
             <div class="villa-3d-bottom">
               <div class="villa-beat is-active">
-                <span class="villa-beat-num">01 / RIDGE APPROACH</span>
-                <h3>Standing-Seam Assam Roofline</h3>
-                <p>Steep pitched gables shed monsoon rain cleanly while framing Khasi valley views.</p>
+                <span class="villa-beat-num">01 / COURTYARD APPROACH</span>
+                <h3>Twin Maroon CGI Gables</h3>
+                <p>Deep pitched galvanized gables and Assam timber louvers shed heavy Khasi Hills rain cleanly.</p>
               </div>
               <div class="villa-beat">
-                <span class="villa-beat-num">02 / TIMBER &amp; STONE</span>
-                <h3>Dressed Khasi Masonry Plinth</h3>
-                <p>Terraced stone foundations anchor warm oiled pine verandas into sloped highland plots.</p>
+                <span class="villa-beat-num">02 / BALCONY &amp; TERRACE</span>
+                <h3>Cast-Concrete Balustrades</h3>
+                <p>Curved upper horseshoe gallery overlooking tiered terracotta geranium racks and mossy stone steps.</p>
               </div>
               <div class="villa-beat">
                 <span class="villa-beat-num">03 / BUILDABLE PLOTS</span>
-                <h3>Ready for Your Vision</h3>
-                <p>Explore 2,530 sq ft starter parcels up to 3-acre estates across New Shillong &amp; Umpling.</p>
+                <h3>Design Your Own Highland Home</h3>
+                <p>Acquire 2,530 sq ft to 3-acre verified land across New Shillong &amp; Umpling via direct WhatsApp inquiry.</p>
               </div>
             </div>
           </div>
