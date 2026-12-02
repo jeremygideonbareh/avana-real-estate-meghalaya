@@ -599,21 +599,22 @@ body::after {
 .hero-house-wrap {
   position: absolute;
   left: 50%;
-  bottom: -2%;
+  bottom: -1%;
   transform: translateX(-50%);
-  width: min(100vw, 1220px);
+  width: min(104vw, 1440px);
   z-index: 4;
   pointer-events: none;
   will-change: transform, opacity;
   /* Soft organic horizontal fade so foliage merges naturally with sky & mist without vertical crop seams */
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
 }
 
 @media (max-width: 767px) {
   .hero-house-wrap {
-    width: 132vw;
-    bottom: 2%;
+    left: 44%;
+    width: 174vw;
+    bottom: 0%;
   }
 }
 
@@ -682,7 +683,7 @@ body::after {
   position: relative;
   z-index: 8;
   text-align: center;
-  padding-top: clamp(4.75rem, 11vh, 6rem);
+  padding-top: clamp(4.2rem, 8.5vh, 5.2rem);
   padding-inline: 1rem;
   max-width: 960px;
   will-change: transform, opacity;

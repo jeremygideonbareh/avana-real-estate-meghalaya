@@ -186,7 +186,8 @@ export function initSmoothScrollAndHero() {
     }
   });
 
-  // Stage 1 (0 -> 0.28): Hero copy lifts away, clouds part outward, Shillong villa rises & zooms
+  // Stage 1 (0 -> 0.28): Hero copy lifts away, clouds part outward, real Assam-type Shillong house rises & zooms
+  gsap.set(".hero-house-wrap", { xPercent: -50 });
   tl.to(".hero-content", { y: -72, opacity: 0, ease: "power2.in", duration: 0.22 }, 0)
     .to(".hero-scroll-cue", { opacity: 0, y: 12, duration: 0.14 }, 0)
     .to(".hero-sky-img", { scale: 1.12, yPercent: -3, ease: "none", duration: 1 }, 0)
@@ -195,8 +196,9 @@ export function initSmoothScrollAndHero() {
     .to(
       ".hero-house-wrap",
       {
-        scale: isDesktopHero ? 1.34 : 1.24,
-        yPercent: isDesktopHero ? -11 : -6,
+        xPercent: -50,
+        scale: isDesktopHero ? 1.32 : 1.22,
+        yPercent: isDesktopHero ? -9 : -5,
         ease: "power1.inOut",
         duration: 0.85
       },
