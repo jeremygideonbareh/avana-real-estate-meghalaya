@@ -30,11 +30,11 @@ def parse_args():
     else:
         argv = []
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["lookdev", "stills", "sequence", "save"], default="lookdev")
+    parser.add_argument("--mode", choices=["lookdev", "posters", "seq_day", "seq_night", "save"], default="lookdev")
     parser.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "out"))
-    parser.add_argument("--samples", type=int, default=48)
-    parser.add_argument("--width", type=int, default=1280)
-    parser.add_argument("--height", type=int, default=720)
+    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--width", type=int, default=1152)
+    parser.add_argument("--height", type=int, default=648)
     return parser.parse_args(argv)
 
 
@@ -78,6 +78,10 @@ def setup_cycles(samples=48, width=1280, height=720):
     scene.cycles.glossy_bounces = 4
     scene.cycles.transmission_bounces = 6
     scene.cycles.transparent_max_bounces = 8
+    scene.cycles.volume_bounces = 0
+    scene.cycles.volume_step_rate = 1.5
+    scene.cycles.volume_preview_step_rate = 1.5
+    scene.cycles.volume_max_steps = 64
     scene.cycles.sample_clamp_indirect = 8.0
     scene.render.use_persistent_data = True
 
@@ -177,8 +181,21 @@ def build_wall_with_opening(prefix, wall_w, wall_h, wall_t, open_w, open_h, open
 # ==============================================================================
 # PROCEDURAL PBR ARCHITECTURAL & BOTANICAL MATERIALS
 # ==============================================================================
+def load_tex_image(filename, colorspace="sRGB"):
+    tex_path = os.path.join(os.path.dirname(__file__), "textures", filename)
+    if not os.path.exists(tex_path):
+        tex_path = os.path.join(os.path.dirname(__file__), "..", "assets", "generated", filename)
+    if not os.path.exists(tex_path):
+        return None
+    img = bpy.data.images.load(tex_path, check_existing=True)
+    img.colorspace_settings.name = colorspace
+    return img
+
+
 def build_materials():
     mats = {}
+    img_stone = load_tex_image("tex-khasi-stone.png", "sRGB")
+    img_pine = load_tex_image("tex-shillong-pine.png", "sRGB")
 
     def new_mat(name):
         m = bpy.data.materials.new(name=name)
@@ -187,105 +204,143 @@ def build_materials():
         bsdf = nt.nodes.get("Principled BSDF")
         return m, nt, bsdf
 
-    # 1. Pale Lavender-White Assam Lime-Plaster Wall (subtle dampness variation + micro-grit bump)
+    # 1. Weathered Assam Lime-Plaster (vertical rain-streak grunge + Cycles AO crevice shadow + fine grit bump)
     m, nt, bsdf = new_mat("Assam_Plaster")
     tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp_st = nt.nodes.new("ShaderNodeMapping")
+    mp_st.inputs["Scale"].default_value = (1.6, 1.6, 0.28)
     n1 = nt.nodes.new("ShaderNodeTexNoise")
-    n1.inputs["Scale"].default_value = 2.5
-    n1.inputs["Detail"].default_value = 9.0
-    n1.inputs["Roughness"].default_value = 0.68
+    n1.inputs["Scale"].default_value = 3.2
+    n1.inputs["Detail"].default_value = 5.0
+    n1.inputs["Roughness"].default_value = 0.72
     n2 = nt.nodes.new("ShaderNodeTexNoise")
-    n2.inputs["Scale"].default_value = 32.0
-    n2.inputs["Detail"].default_value = 6.0
+    n2.inputs["Scale"].default_value = 36.0
+    n2.inputs["Detail"].default_value = 5.0
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.55
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].position = 0.25
-    cr.color_ramp.elements[0].color = (0.64, 0.65, 0.72, 1.0)
-    cr.color_ramp.elements[1].position = 0.78
+    cr.color_ramp.elements[0].position = 0.28
+    cr.color_ramp.elements[0].color = (0.58, 0.59, 0.65, 1.0)
+    cr.color_ramp.elements[1].position = 0.76
     cr.color_ramp.elements[1].color = (0.83, 0.84, 0.89, 1.0)
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.42
     rr = nt.nodes.new("ShaderNodeValToRGB")
-    rr.color_ramp.elements[0].color = (0.72, 0.72, 0.72, 1.0)
+    rr.color_ramp.elements[0].color = (0.68, 0.68, 0.68, 1.0)
     rr.color_ramp.elements[1].color = (0.94, 0.94, 0.94, 1.0)
     bmp = nt.nodes.new("ShaderNodeBump")
-    bmp.inputs["Strength"].default_value = 0.10
-    bmp.inputs["Distance"].default_value = 0.008
-    nt.links.new(tc.outputs["Object"], n1.inputs["Vector"])
+    bmp.inputs["Strength"].default_value = 0.14
+    bmp.inputs["Distance"].default_value = 0.006
+    nt.links.new(tc.outputs["Object"], mp_st.inputs["Vector"])
+    nt.links.new(mp_st.outputs["Vector"], n1.inputs["Vector"])
     nt.links.new(tc.outputs["Object"], n2.inputs["Vector"])
     nt.links.new(n1.outputs["Fac"], cr.inputs["Fac"])
     nt.links.new(n1.outputs["Fac"], rr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
     nt.links.new(n2.outputs["Fac"], bmp.inputs["Height"])
-    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
     nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
     nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
     mats["plaster"] = m
 
-    # 2. Painted White Timber Frame & Battens (semi-gloss enamel wood)
+    # 2. Painted White Timber Frame & Battens (grain bump + AO corner grime)
     m, nt, bsdf = new_mat("White_Timber_Paint")
     tc = nt.nodes.new("ShaderNodeTexCoord")
     ns = nt.nodes.new("ShaderNodeTexNoise")
-    ns.inputs["Scale"].default_value = 12.0
+    ns.inputs["Scale"].default_value = 14.0
     ns.inputs["Detail"].default_value = 5.0
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.25
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].color = (0.72, 0.73, 0.77, 1.0)
-    cr.color_ramp.elements[1].color = (0.88, 0.89, 0.91, 1.0)
-    rr = nt.nodes.new("ShaderNodeValToRGB")
-    rr.color_ramp.elements[0].color = (0.34, 0.34, 0.34, 1.0)
-    rr.color_ramp.elements[1].color = (0.56, 0.56, 0.56, 1.0)
-    nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
-    nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
-    nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
-    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
-    mats["white_wood"] = m
-
-    # 3. Corrugated Maroon-Red CGI Metal Roof (weathered burgundy oxide paint over galvanized sheet)
-    m, nt, bsdf = new_mat("Maroon_Corrugated_Roof")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    ns = nt.nodes.new("ShaderNodeTexNoise")
-    ns.inputs["Scale"].default_value = 2.8
-    ns.inputs["Detail"].default_value = 8.0
-    cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].position = 0.25
-    cr.color_ramp.elements[0].color = (0.11, 0.025, 0.028, 1.0)
-    cr.color_ramp.elements[1].position = 0.78
-    cr.color_ramp.elements[1].color = (0.24, 0.058, 0.062, 1.0)
+    cr.color_ramp.elements[0].color = (0.70, 0.71, 0.74, 1.0)
+    cr.color_ramp.elements[1].color = (0.89, 0.90, 0.92, 1.0)
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.35
     rr = nt.nodes.new("ShaderNodeValToRGB")
     rr.color_ramp.elements[0].color = (0.30, 0.30, 0.30, 1.0)
-    rr.color_ramp.elements[1].color = (0.56, 0.56, 0.56, 1.0)
-    bsdf.inputs["Metallic"].default_value = 0.18
-    bsdf.inputs["Coat Weight"].default_value = 0.22
-    bsdf.inputs["Coat Roughness"].default_value = 0.38
+    rr.color_ramp.elements[1].color = (0.58, 0.58, 0.58, 1.0)
+    bmp = nt.nodes.new("ShaderNodeBump")
+    bmp.inputs["Strength"].default_value = 0.06
+    bmp.inputs["Distance"].default_value = 0.003
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
     nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
     nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
-    nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(ns.outputs["Fac"], bmp.inputs["Height"])
+    nt.links.new(cr.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
+    nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
+    mats["white_wood"] = m
+
+    # 3. Corrugated Maroon-Red CGI Metal Roof (rain streaks + dual roughness + subtle edge wear)
+    m, nt, bsdf = new_mat("Maroon_Corrugated_Roof")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp_rf = nt.nodes.new("ShaderNodeMapping")
+    mp_rf.inputs["Scale"].default_value = (1.0, 0.35, 1.0)
+    ns = nt.nodes.new("ShaderNodeTexNoise")
+    ns.inputs["Scale"].default_value = 3.6
+    ns.inputs["Detail"].default_value = 5.0
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 6
+    ao.inputs["Distance"].default_value = 0.35
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.28
+    cr.color_ramp.elements[0].color = (0.10, 0.022, 0.024, 1.0)
+    cr.color_ramp.elements[1].position = 0.78
+    cr.color_ramp.elements[1].color = (0.25, 0.056, 0.058, 1.0)
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    mix_ao.inputs["Factor"].default_value = 0.45
+    rr = nt.nodes.new("ShaderNodeValToRGB")
+    rr.color_ramp.elements[0].color = (0.22, 0.22, 0.22, 1.0)
+    rr.color_ramp.elements[1].color = (0.58, 0.58, 0.58, 1.0)
+    bsdf.inputs["Metallic"].default_value = 0.28
+    bsdf.inputs["Coat Weight"].default_value = 0.28
+    bsdf.inputs["Coat Roughness"].default_value = 0.32
+    nt.links.new(tc.outputs["Object"], mp_rf.inputs["Vector"])
+    nt.links.new(mp_rf.outputs["Vector"], ns.inputs["Vector"])
+    nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
+    nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
+    nt.links.new(cr.outputs["Color"], mix_ao.inputs[6])
+    nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
+    nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
     nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
     mats["maroon_roof"] = m
 
-    # 4. Dark Gable Timber Louvers & Interior Walls (horizontal Assam louver wave striping + grain)
+    # 4. Dark Gable Timber Louvers (tex-shillong-pine.png + crisp horizontal louver bands)
     m, nt, bsdf = new_mat("Dark_Shillong_Timber")
     tc = nt.nodes.new("ShaderNodeTexCoord")
     wv = nt.nodes.new("ShaderNodeTexWave")
     wv.wave_type = "BANDS"
     wv.bands_direction = "Z"
-    wv.inputs["Scale"].default_value = 22.0
-    wv.inputs["Distortion"].default_value = 0.6
+    wv.inputs["Scale"].default_value = 24.0
+    wv.inputs["Distortion"].default_value = 0.5
     ns = nt.nodes.new("ShaderNodeTexNoise")
     ns.inputs["Scale"].default_value = 8.0
-    ns.inputs["Detail"].default_value = 6.0
+    ns.inputs["Detail"].default_value = 5.0
     mix_t = nt.nodes.new("ShaderNodeMix")
     mix_t.data_type = "FLOAT"
-    mix_t.inputs["Factor"].default_value = 0.35
+    mix_t.inputs["Factor"].default_value = 0.32
     nt.links.new(wv.outputs["Fac"], mix_t.inputs["A"])
     nt.links.new(ns.outputs["Fac"], mix_t.inputs["B"])
     cr = nt.nodes.new("ShaderNodeValToRGB")
-    cr.color_ramp.elements[0].position = 0.25
-    cr.color_ramp.elements[0].color = (0.048, 0.024, 0.016, 1.0)
+    cr.color_ramp.elements[0].position = 0.24
+    cr.color_ramp.elements[0].color = (0.042, 0.020, 0.014, 1.0)
     cr.color_ramp.elements[1].position = 0.78
-    cr.color_ramp.elements[1].color = (0.165, 0.092, 0.056, 1.0)
+    cr.color_ramp.elements[1].color = (0.175, 0.095, 0.055, 1.0)
     bmp_w = nt.nodes.new("ShaderNodeBump")
-    bmp_w.inputs["Strength"].default_value = 0.28
-    bmp_w.inputs["Distance"].default_value = 0.012
-    bsdf.inputs["Roughness"].default_value = 0.56
+    bmp_w.inputs["Strength"].default_value = 0.36
+    bmp_w.inputs["Distance"].default_value = 0.014
+    bsdf.inputs["Roughness"].default_value = 0.54
     nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
     nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
     nt.links.new(mix_t.outputs["Result"], cr.inputs["Fac"])
@@ -294,23 +349,26 @@ def build_materials():
     nt.links.new(bmp_w.outputs["Normal"], bsdf.inputs["Normal"])
     mats["dark_wood"] = m
 
-    # Warm interior plaster + dark ceiling beam pocket behind windows
+    # Warm interior plaster
     m, nt, bsdf = new_mat("Interior_Warm_Plaster")
     bsdf.inputs["Base Color"].default_value = (0.48, 0.42, 0.35, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.88
+    bsdf.inputs["Roughness"].default_value = 0.86
     mats["interior_wall"] = m
 
-    # 5. Weathered Cast-Concrete Balustrade & Heavy Monsoon-Stained Mossy Steps
-    def make_concrete(name, col_a, col_b, moss_strength=0.0, bump_str=0.18):
+    # 5. Box-Mapped Khasi Stone, Wet Courtyard Moss & Weathered Concrete Balustrade (with damp puddle specularity!)
+    def make_concrete(name, col_a, col_b, moss_strength=0.0, bump_str=0.18, stone_mix=0.0, puddle_wet=False):
         m, nt, bsdf = new_mat(name)
         tc = nt.nodes.new("ShaderNodeTexCoord")
         ns = nt.nodes.new("ShaderNodeTexNoise")
         ns.inputs["Scale"].default_value = 2.6
-        ns.inputs["Detail"].default_value = 10.0
-        ns.inputs["Roughness"].default_value = 0.76
+        ns.inputs["Detail"].default_value = 5.0
+        ns.inputs["Roughness"].default_value = 0.74
         ns_fine = nt.nodes.new("ShaderNodeTexNoise")
         ns_fine.inputs["Scale"].default_value = 28.0
-        ns_fine.inputs["Detail"].default_value = 7.0
+        ns_fine.inputs["Detail"].default_value = 5.0
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = 8
+        ao.inputs["Distance"].default_value = 0.45
 
         cr = nt.nodes.new("ShaderNodeValToRGB")
         cr.color_ramp.elements[0].position = 0.24
@@ -319,28 +377,62 @@ def build_materials():
         cr.color_ramp.elements[1].color = (*col_b, 1.0)
 
         base_out = cr.outputs["Color"]
+        bump_src = ns_fine.outputs["Fac"]
+
+        if img_stone is not None and stone_mix > 0.0:
+            mp_s = nt.nodes.new("ShaderNodeMapping")
+            mp_s.inputs["Scale"].default_value = (0.55, 0.55, 0.55)
+            tex_s = nt.nodes.new("ShaderNodeTexImage")
+            tex_s.image = img_stone
+            tex_s.projection = "BOX"
+            tex_s.projection_blend = 0.24
+            nt.links.new(tc.outputs["Object"], mp_s.inputs["Vector"])
+            nt.links.new(mp_s.outputs["Vector"], tex_s.inputs["Vector"])
+
+            mix_st = nt.nodes.new("ShaderNodeMix")
+            mix_st.data_type = "RGBA"
+            mix_st.blend_type = "MIX"
+            mix_st.inputs["Factor"].default_value = stone_mix
+            nt.links.new(base_out, mix_st.inputs[6])
+            nt.links.new(tex_s.outputs["Color"], mix_st.inputs[7])
+            base_out = mix_st.outputs[2]
+            bump_src = tex_s.outputs["Color"]
+
         if moss_strength > 0:
             moss_ns = nt.nodes.new("ShaderNodeTexNoise")
-            moss_ns.inputs["Scale"].default_value = 1.9
-            moss_ns.inputs["Detail"].default_value = 8.0
+            moss_ns.inputs["Scale"].default_value = 2.1
+            moss_ns.inputs["Detail"].default_value = 5.0
             nt.links.new(tc.outputs["Object"], moss_ns.inputs["Vector"])
             moss_cr = nt.nodes.new("ShaderNodeValToRGB")
-            moss_cr.color_ramp.elements[0].position = 0.42
+            moss_cr.color_ramp.elements[0].position = 0.40
             moss_cr.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
             moss_cr.color_ramp.elements[1].position = 0.70
             moss_cr.color_ramp.elements[1].color = (moss_strength, moss_strength, moss_strength, 1.0)
             nt.links.new(moss_ns.outputs["Fac"], moss_cr.inputs["Fac"])
 
-            mix = nt.nodes.new("ShaderNodeMix")
-            mix.data_type = "RGBA"
-            mix.inputs["B"].default_value = (0.065, 0.088, 0.032, 1.0)
-            nt.links.new(moss_cr.outputs["Color"], mix.inputs["Factor"])
-            nt.links.new(base_out, mix.inputs["A"])
-            base_out = mix.outputs["Result"]
+            mix_m = nt.nodes.new("ShaderNodeMix")
+            mix_m.data_type = "RGBA"
+            mix_m.inputs["B"].default_value = (0.048, 0.075, 0.024, 1.0)
+            nt.links.new(moss_cr.outputs["Color"], mix_m.inputs["Factor"])
+            nt.links.new(base_out, mix_m.inputs["A"])
+            base_out = mix_m.outputs["Result"]
+
+        mix_ao = nt.nodes.new("ShaderNodeMix")
+        mix_ao.data_type = "RGBA"
+        mix_ao.blend_type = "MULTIPLY"
+        mix_ao.inputs["Factor"].default_value = 0.48
+        nt.links.new(base_out, mix_ao.inputs[6])
+        nt.links.new(ao.outputs["AO"], mix_ao.inputs[7])
 
         rr = nt.nodes.new("ShaderNodeValToRGB")
-        rr.color_ramp.elements[0].color = (0.64, 0.64, 0.64, 1.0)
-        rr.color_ramp.elements[1].color = (0.94, 0.94, 0.94, 1.0)
+        if puddle_wet:
+            rr.color_ramp.elements[0].position = 0.34
+            rr.color_ramp.elements[0].color = (0.16, 0.16, 0.16, 1.0)
+            rr.color_ramp.elements[1].position = 0.62
+            rr.color_ramp.elements[1].color = (0.86, 0.86, 0.86, 1.0)
+        else:
+            rr.color_ramp.elements[0].color = (0.62, 0.62, 0.62, 1.0)
+            rr.color_ramp.elements[1].color = (0.94, 0.94, 0.94, 1.0)
 
         bmp = nt.nodes.new("ShaderNodeBump")
         bmp.inputs["Strength"].default_value = bump_str
@@ -350,14 +442,15 @@ def build_materials():
         nt.links.new(tc.outputs["Object"], ns_fine.inputs["Vector"])
         nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
         nt.links.new(ns.outputs["Fac"], rr.inputs["Fac"])
-        nt.links.new(ns_fine.outputs["Fac"], bmp.inputs["Height"])
-        nt.links.new(base_out, bsdf.inputs["Base Color"])
+        nt.links.new(bump_src, bmp.inputs["Height"])
+        nt.links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
         nt.links.new(rr.outputs["Color"], bsdf.inputs["Roughness"])
         nt.links.new(bmp.outputs["Normal"], bsdf.inputs["Normal"])
         return m
 
-    mats["concrete_balustrade"] = make_concrete("Concrete_Balustrade", (0.48, 0.51, 0.56), (0.68, 0.71, 0.76), moss_strength=0.22, bump_str=0.14)
-    mats["courtyard_moss"] = make_concrete("Courtyard_Mossy_Concrete", (0.15, 0.14, 0.11), (0.31, 0.29, 0.23), moss_strength=0.68, bump_str=0.24)
+    mats["concrete_balustrade"] = make_concrete("Concrete_Balustrade", (0.48, 0.51, 0.56), (0.68, 0.71, 0.76), moss_strength=0.25, bump_str=0.14)
+    mats["courtyard_moss"] = make_concrete("Courtyard_Mossy_Concrete", (0.15, 0.14, 0.11), (0.31, 0.29, 0.23), moss_strength=0.58, bump_str=0.22, stone_mix=0.45, puddle_wet=True)
+    mats["stone_retaining"] = make_concrete("Khasi_Stone_Wall", (0.24, 0.23, 0.21), (0.42, 0.40, 0.37), moss_strength=0.38, bump_str=0.28, stone_mix=0.78)
 
     # 6. Architectural Thin Glass (Transparent + Glossy * 0.14 Facing, full Shadow Ray passthrough)
     m = bpy.data.materials.new(name="Arch_Glass")
@@ -459,12 +552,13 @@ def build_materials():
     mats["pot_terracotta"] = make_pot_mat("Pot_Terracotta", (0.36, 0.12, 0.065), (0.58, 0.22, 0.115))
     mats["pot_teal"] = make_pot_mat("Pot_Teal", (0.11, 0.26, 0.23), (0.21, 0.42, 0.37))
 
-    # 10. Organic Leaf & Flower Materials (Subsurface leaf translucency)
-    def make_foliage(name, c1, c2, sss=0.35, rough=0.46):
+    # 10. Organic Leaf & Flower Materials (Subsurface leaf translucency + ObjectInfo per-plant color diversity)
+    def make_foliage(name, c1, c2, sss=0.35, rough=0.46, vary=False):
         m, nt, bsdf = new_mat(name)
         tc = nt.nodes.new("ShaderNodeTexCoord")
         ns = nt.nodes.new("ShaderNodeTexNoise")
         ns.inputs["Scale"].default_value = 10.0
+        ns.inputs["Detail"].default_value = 4.0
         cr = nt.nodes.new("ShaderNodeValToRGB")
         cr.color_ramp.elements[0].color = (*c1, 1.0)
         cr.color_ramp.elements[1].color = (*c2, 1.0)
@@ -473,18 +567,63 @@ def build_materials():
         bsdf.inputs["Subsurface Scale"].default_value = 0.02
         nt.links.new(tc.outputs["Object"], ns.inputs["Vector"])
         nt.links.new(ns.outputs["Fac"], cr.inputs["Fac"])
-        nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
+        if vary:
+            oi = nt.nodes.new("ShaderNodeObjectInfo")
+            mr_h = nt.nodes.new("ShaderNodeMapRange")
+            mr_h.inputs["To Min"].default_value = 0.465
+            mr_h.inputs["To Max"].default_value = 0.535
+            mr_v = nt.nodes.new("ShaderNodeMapRange")
+            mr_v.inputs["To Min"].default_value = 0.80
+            mr_v.inputs["To Max"].default_value = 1.18
+            hsv = nt.nodes.new("ShaderNodeHueSaturation")
+            nt.links.new(oi.outputs["Random"], mr_h.inputs["Value"])
+            nt.links.new(oi.outputs["Random"], mr_v.inputs["Value"])
+            nt.links.new(mr_h.outputs["Result"], hsv.inputs["Hue"])
+            nt.links.new(mr_v.outputs["Result"], hsv.inputs["Value"])
+            nt.links.new(cr.outputs["Color"], hsv.inputs["Color"])
+            nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+        else:
+            nt.links.new(cr.outputs["Color"], bsdf.inputs["Base Color"])
         return m
 
-    mats["leaf_deep"] = make_foliage("Leaf_Deep_Green", (0.032, 0.10, 0.022), (0.10, 0.22, 0.048), sss=0.40)
-    mats["leaf_cedar"] = make_foliage("Cedar_Canopy", (0.045, 0.12, 0.028), (0.14, 0.26, 0.062), sss=0.35, rough=0.52)
-    mats["flower_red"] = make_foliage("Geranium_Red", (0.52, 0.032, 0.038), (0.86, 0.08, 0.075), sss=0.48, rough=0.42)
-    mats["flower_pink"] = make_foliage("Geranium_Pink", (0.64, 0.12, 0.22), (0.92, 0.32, 0.42), sss=0.48, rough=0.42)
-    mats["flower_white"] = make_foliage("Hydrangea_White", (0.70, 0.69, 0.84), (0.94, 0.93, 0.98), sss=0.52, rough=0.45)
+    mats["leaf_deep"] = make_foliage("Leaf_Deep_Green", (0.028, 0.095, 0.020), (0.095, 0.21, 0.045), sss=0.40, vary=True)
+    mats["leaf_cedar"] = make_foliage("Cedar_Canopy", (0.040, 0.11, 0.024), (0.14, 0.25, 0.058), sss=0.35, rough=0.52, vary=True)
+    mats["flower_red"] = make_foliage("Geranium_Red", (0.48, 0.028, 0.032), (0.86, 0.08, 0.072), sss=0.48, rough=0.42, vary=True)
+    mats["flower_pink"] = make_foliage("Geranium_Pink", (0.62, 0.12, 0.22), (0.92, 0.32, 0.42), sss=0.48, rough=0.42, vary=True)
+    mats["flower_white"] = make_foliage("Hydrangea_White", (0.68, 0.67, 0.82), (0.94, 0.93, 0.98), sss=0.52, rough=0.45, vary=True)
 
-    mats["bark"] = make_pot_mat("Tree_Bark", (0.08, 0.05, 0.032), (0.16, 0.10, 0.065))
-    mats["interior_floor"] = make_pot_mat("Interior_Timber_Floor", (0.18, 0.10, 0.05), (0.32, 0.18, 0.085))
-    mats["soil"] = make_pot_mat("Garden_Soil", (0.06, 0.04, 0.025), (0.10, 0.07, 0.045))
+    mats["bark"] = make_pot_mat("Tree_Bark", (0.075, 0.048, 0.030), (0.16, 0.10, 0.062))
+
+    # Box-mapped Shillong Pine Wood interior floor
+    m_fl, nt_fl, bsdf_fl = new_mat("Interior_Timber_Floor")
+    if img_pine is not None:
+        tc_f = nt_fl.nodes.new("ShaderNodeTexCoord")
+        tex_f = nt_fl.nodes.new("ShaderNodeTexImage")
+        tex_f.image = img_pine
+        tex_f.projection = "BOX"
+        tex_f.projection_blend = 0.25
+        nt_fl.links.new(tc_f.outputs["Object"], tex_f.inputs["Vector"])
+        nt_fl.links.new(tex_f.outputs["Color"], bsdf_fl.inputs["Base Color"])
+        bsdf_fl.inputs["Roughness"].default_value = 0.46
+    else:
+        bsdf_fl.inputs["Base Color"].default_value = (0.24, 0.14, 0.07, 1.0)
+        bsdf_fl.inputs["Roughness"].default_value = 0.48
+    mats["interior_floor"] = m_fl
+
+    mats["soil"] = make_pot_mat("Garden_Soil", (0.045, 0.030, 0.020), (0.085, 0.055, 0.035))
+
+    m_br, _, bsdf_br = new_mat("Aged_Brass")
+    bsdf_br.inputs["Base Color"].default_value = (0.72, 0.54, 0.24, 1.0)
+    bsdf_br.inputs["Metallic"].default_value = 0.92
+    bsdf_br.inputs["Roughness"].default_value = 0.28
+    mats["brass"] = m_br
+
+    m_sc, _, bsdf_sc = new_mat("Exterior_Sconce_Glass")
+    bsdf_sc.inputs["Base Color"].default_value = (0.92, 0.88, 0.78, 1.0)
+    bsdf_sc.inputs["Roughness"].default_value = 0.25
+    bsdf_sc.inputs["Emission Color"].default_value = (1.0, 0.74, 0.38, 1.0)
+    bsdf_sc.inputs["Emission Strength"].default_value = 0.0
+    mats["sconce_glass"] = m_sc
 
     m_lamp, nt, bsdf = new_mat("Interior_Lamp_Glow")
     bsdf.inputs["Base Color"].default_value = (1.0, 0.82, 0.56, 1.0)
@@ -492,7 +631,7 @@ def build_materials():
     bsdf.inputs["Emission Strength"].default_value = 18.0
     mats["lamp_glow"] = m_lamp
 
-    mats["hills"] = make_foliage("Khasi_Hills", (0.045, 0.11, 0.048), (0.095, 0.18, 0.075), sss=0.0, rough=0.92)
+    mats["hills"] = make_foliage("Khasi_Hills", (0.032, 0.082, 0.035), (0.075, 0.15, 0.062), sss=0.0, rough=0.94)
     return mats
 
 
@@ -874,8 +1013,17 @@ def build_organic_pine_canopy_and_trees(col, mats):
         fobj.scale = (sc, sc, sc)
         link_obj(fobj, col)
 
-    # Background organic multi-branch Khasi pines framing the misty hills
-    bg_tree_coords = [(-14.5, 14.0, 0.5, 1.3), (-8.5, 17.5, 0.9, 1.4), (-1.5, 19.5, 1.1, 1.4), (6.5, 17.5, 0.9, 1.35), (12.5, 14.5, 0.6, 1.25)]
+    # Background dense multi-tier Khasi pines framing the misty hills (eliminates bare ridge silhouette!)
+    bg_tree_coords = [
+        (-16.5, 13.5, 0.4, 1.35),
+        (-12.0, 16.0, 0.7, 1.4),
+        (-7.5, 17.8, 0.9, 1.45),
+        (-2.5, 19.2, 1.1, 1.42),
+        (2.8, 19.6, 1.15, 1.38),
+        (7.5, 17.5, 0.9, 1.38),
+        (12.8, 14.5, 0.6, 1.3),
+        (16.5, 13.8, 0.5, 1.28),
+    ]
     for tid, (tx, ty, tz, ts) in enumerate(bg_tree_coords):
         tr_curve = bpy.data.curves.new(f"BgPineTrunk_{tid}", type="CURVE")
         tr_curve.dimensions = "3D"
@@ -941,11 +1089,16 @@ def build_scene():
     build_corrugated_roof_panel("Neighbor_Roof", 5.2, 2.6, (math.radians(22), 0.0, 0.0), (10.8, 1.5, 3.5), c_env, mats["maroon_roof"])
 
     # 2. HOUSE SHELL WITH REAL RECESSED INTERIOR ROOMS & PIERCED WALL OPENINGS!
-    make_box("Left_Base_Plinth", (5.2, 7.6, 0.65), (-4.0, 1.0, 0.325), c_arch, mats["courtyard_moss"], bevel=0.02)
-    # Right terrace block + solid ground wall directly behind terrace (z = 0..2.92) so ZERO sky leaks under right sunroom!
-    make_box("Right_Terrace_Block", (6.0, 8.6, 1.68), (4.2, 0.6, 0.84), c_arch, mats["courtyard_moss"], bevel=0.02)
+    make_box("Left_Base_Plinth", (5.2, 7.6, 0.65), (-4.0, 1.0, 0.325), c_arch, mats["stone_retaining"], bevel=0.02)
+    # Right terrace block (Khasi stone retaining wall) + solid ground wall directly behind terrace
+    make_box("Right_Terrace_Block", (6.0, 8.6, 1.68), (4.2, 0.6, 0.84), c_arch, mats["stone_retaining"], bevel=0.02)
     make_box("Right_Terrace_Slab", (6.2, 8.8, 0.16), (4.2, 0.55, 1.72), c_arch, mats["concrete_balustrade"], bevel=0.02)
     make_box("Right_UnderSunroom_SolidWall", (5.1, 0.40, 1.35), (4.15, -2.95, 2.22), c_arch, mats["plaster"], bevel=0.015)
+
+    # Signature Shillong oval-cutout concrete dado frieze along top face of retaining wall under terrace balustrade
+    make_box("Terrace_Dado_Band", (5.25, 0.18, 0.24), (4.26, -3.72, 1.64), c_arch, mats["concrete_balustrade"], bevel=0.015)
+    for oval_idx, ox in enumerate([2.05 + k * 0.44 for k in range(11)]):
+        make_box(f"Terrace_OvalInset_{oval_idx}", (0.26, 0.05, 0.13), (ox, -3.80, 1.64), c_arch, mats["courtyard_moss"], bevel=0.04)
 
     # Interior room enclosures (back walls, side walls, ceilings) so windows look into REAL lit rooms!
     make_box("Left_BackWall", (5.0, 0.25, 4.9), (-3.9, 3.9, 3.0), c_arch, mats["interior_wall"])
@@ -989,8 +1142,8 @@ def build_scene():
     make_box("Upper_Center_WallL", (0.2, 4.2, 2.65), (-1.75, 0.3, 4.15), c_arch, mats["plaster"], bevel=0.01)
     make_box("Upper_Center_WallR", (0.2, 4.2, 2.65), (1.75, 0.3, 4.15), c_arch, mats["plaster"], bevel=0.01)
 
-    # Veranda wall pierced for left window, open center doorway, right window
-    make_box("Veranda_TopHeader", (3.6, 0.18, 0.52), (0.0, -1.65, 5.20), c_arch, mats["plaster"])
+    # Veranda wall pierced for left window, open center doorway, right window (header tucked cleanly below veranda roof!)
+    make_box("Veranda_TopHeader", (3.6, 0.18, 0.34), (0.0, -1.65, 5.00), c_arch, mats["plaster"])
     make_box("Veranda_SillL", (1.2, 0.18, 0.55), (-1.15, -1.65, 3.05), c_arch, mats["plaster"])
     make_box("Veranda_SillR", (1.2, 0.18, 0.55), (1.15, -1.65, 3.05), c_arch, mats["plaster"])
     build_window_bay("Veranda_WinL", 1.12, 1.65, (-1.12, -1.65, 4.18), 0.0, 2, c_arch, mats, with_curtain=True)
@@ -998,6 +1151,9 @@ def build_scene():
     make_box("Entry_DoorFrameL", (0.07, 0.14, 2.2), (-0.52, -1.65, 3.92), c_arch, mats["white_wood"])
     make_box("Entry_DoorFrameR", (0.07, 0.14, 2.2), (0.52, -1.65, 3.92), c_arch, mats["white_wood"])
     make_box("Entry_Leaf_Open", (0.52, 0.05, 2.12), (0.38, -1.42, 3.88), c_arch, mats["white_wood"], rot=(0, 0, math.radians(-58)))
+    # Aged brass lever handles on upper French door + lower courtyard door
+    make_box("Handle_UpperDoor", (0.04, 0.13, 0.03), (0.24, -1.25, 3.85), c_arch, mats["brass"], bevel=0.005)
+    make_box("Handle_LowerDoor", (0.035, 0.06, 0.14), (-0.28, -0.89, 1.55), c_arch, mats["brass"], bevel=0.004)
 
     # 3. CURVED HORSESHOE BALCONY, STAIRCASE & CAST-CONCRETE BALUSTRADES
     baluster_mesh = create_baluster_mesh()
@@ -1088,6 +1244,40 @@ def build_scene():
         make_box(f"Center_Rafter_{ri}", (0.055, veranda_len * 0.96, 0.09), (rx, vy_c, vz_c - 0.06), c_arch, mats["white_wood"], rot=(math.radians(veranda_pitch), 0, 0))
 
     make_box("Downspout_Right", (0.08, 0.08, 3.6), (6.45, -3.15, 3.55), c_arch, mats["maroon_roof"], bevel=0.02)
+    make_box("Downspout_ElbowTop", (0.14, 0.10, 0.08), (6.48, -3.22, 5.32), c_arch, mats["maroon_roof"], rot=(0, math.radians(-35), 0), bevel=0.015)
+    make_box("Downspout_ShoeBot", (0.12, 0.16, 0.09), (6.45, -3.22, 1.82), c_arch, mats["maroon_roof"], rot=(math.radians(32), 0, 0), bevel=0.015)
+    for bz in (2.35, 3.45, 4.55):
+        make_box(f"PipeBracket_{bz:.2f}", (0.12, 0.10, 0.045), (6.45, -3.13, bz), c_arch, mats["iron"], bevel=0.005)
+
+    # Clerestory dark-wood ventilator louver strips below both main gables
+    make_box("Left_Clerestory_Grille", (2.6, 0.12, 0.28), (-3.95, -2.28, 5.66), c_arch, mats["dark_wood"], bevel=0.006)
+    make_box("Right_Clerestory_Grille", (3.2, 0.12, 0.28), (4.15, -3.08, 5.64), c_arch, mats["dark_wood"], bevel=0.006)
+
+    # Vintage exterior wrought-iron sconces & terrace pier lanterns (frosted glass glows warm at Night!)
+    sconce_locs = [
+        ("VerandaL", (-0.72, -1.68, 4.48)),
+        ("VerandaR", (0.72, -1.68, 4.48)),
+        ("LowerDoor", (-0.35, -0.94, 2.52)),
+        ("PierL", (1.58, -3.72, 3.02)),
+        ("PierR", (6.95, -3.72, 3.02)),
+    ]
+    for sname, sloc in sconce_locs:
+        make_box(f"SconceCap_{sname}", (0.20, 0.20, 0.05), (sloc[0], sloc[1], sloc[2] + 0.13), c_arch, mats["iron"], bevel=0.01)
+        make_box(f"SconceGlass_{sname}", (0.14, 0.14, 0.18), sloc, c_arch, mats["sconce_glass"], bevel=0.025)
+        make_box(f"SconceBase_{sname}", (0.16, 0.16, 0.04), (sloc[0], sloc[1], sloc[2] - 0.11), c_arch, mats["iron"], bevel=0.008)
+
+    # Overhead Shillong residential service cable anchoring at upper-left eave
+    wire_curve = bpy.data.curves.new("Shillong_ServiceWire", type="CURVE")
+    wire_curve.dimensions = "3D"
+    wire_curve.bevel_depth = 0.010
+    wsp = wire_curve.splines.new("POLY")
+    w_pts = [(-3.8, -2.1, 5.85), (-5.8, -4.0, 6.35), (-8.5, -7.2, 7.25), (-12.5, -11.5, 8.85)]
+    wsp.points.add(len(w_pts) - 1)
+    for i, wp in enumerate(w_pts):
+        wsp.points[i].co = (*wp, 1.0)
+    wobj = bpy.data.objects.new("Shillong_ServiceWire", wire_curve)
+    wobj.data.materials.append(mats["iron"])
+    link_obj(wobj, c_arch)
 
     # 5. FURNISHED WARM INTERIOR + SOFT CEILING AREA LIGHTS (no distracting floating orbs!)
     make_box("Interior_Floor_Upper", (11.5, 6.2, 0.12), (0.1, 0.8, 2.84), c_int, mats["interior_floor"], bevel=0.005)
@@ -1132,11 +1322,27 @@ def build_scene():
     bloom_white.materials.append(mats["flower_white"])
     bloom_choices = [bloom_red, bloom_pink, bloom_red, bloom_white]
 
+    def create_soil_disc_mesh():
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=14, radius1=0.135, radius2=0.142, depth=0.04)
+        mesh = bpy.data.meshes.new("Pot_Soil_Disc")
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.materials.append(mats["soil"])
+        return mesh
+
+    soil_mesh = create_soil_disc_mesh()
+
     def place_potted_plant(idx, loc, scale, pot_mesh):
         root = bpy.data.objects.new(f"FlowerPot_{idx}", pot_mesh)
         root.location = loc
         root.scale = (scale, scale, scale)
         link_obj(root, c_garden)
+
+        so = bpy.data.objects.new(f"PotSoil_{idx}", soil_mesh)
+        so.parent = root
+        so.location = (0, 0, 0.245)
+        link_obj(so, c_garden)
 
         lo = bpy.data.objects.new(f"PotLeaves_{idx}", rng.choice(leaf_variants))
         lo.parent = root
@@ -1264,11 +1470,11 @@ def build_scene():
     c_track.up_axis = "UP_Y"
 
     bpy.context.scene.frame_start = 1
-    bpy.context.scene.frame_end = 48
+    bpy.context.scene.frame_end = 32
     c_follow.offset_factor = 0.0
     c_follow.keyframe_insert(data_path="offset_factor", frame=1)
     c_follow.offset_factor = 1.0
-    c_follow.keyframe_insert(data_path="offset_factor", frame=48)
+    c_follow.keyframe_insert(data_path="offset_factor", frame=32)
     if cam_obj.animation_data and cam_obj.animation_data.action:
         for layer in cam_obj.animation_data.action.layers:
             for strip in layer.strips:
@@ -1285,50 +1491,159 @@ def build_scene():
     porch_lobj.location = (0.0, -2.0, 4.35)
     link_obj(porch_lobj, c_lights)
 
+    # 8. VOLUMETRIC ATMOSPHERIC MIST CUBE + MOTIVATED DAY & NIGHT LIGHT-RAY SPOTLIGHTS
+    def create_aimed_spot(name, loc, aim_pt, spot_deg=48.0, blend=0.38, color=(1.0, 0.9, 0.75), energy=1000.0, radius=0.18):
+        ld = bpy.data.lights.new(name=name, type="SPOT")
+        ld.energy = energy
+        ld.color = color
+        ld.spot_size = math.radians(spot_deg)
+        ld.spot_blend = blend
+        ld.shadow_soft_size = radius
+        lo = bpy.data.objects.new(name=name, object_data=ld)
+        lo.location = loc
+        direction = (Vector(aim_pt) - Vector(loc)).normalized()
+        lo.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        link_obj(lo, c_lights)
+        return lo
+
+    # Daytime crepuscular sunbeams backlighting through upper-left cedar needles & gable ridge into mist volume!
+    create_aimed_spot("Sun_GodRays", (-11.5, 2.5, 11.2), (1.8, -5.2, 1.2), spot_deg=52.0, blend=0.30, color=(1.0, 0.88, 0.62), energy=145000.0, radius=0.06)
+    # Nighttime silvery-blue moonbeam through upper-left pine canopy
+    create_aimed_spot("Moon_RayCaster", (-11.5, 1.8, 11.2), (1.2, -4.8, 1.4), spot_deg=56.0, blend=0.38, color=(0.45, 0.66, 1.0), energy=0.0, radius=0.14)
+    # Nighttime tight warm doorway, lower French door, & pier lantern volumetric cones
+    create_aimed_spot("Porch_RaySpot", (0.0, -0.75, 4.80), (0.3, -3.5, 0.75), spot_deg=42.0, blend=0.35, color=(1.0, 0.72, 0.36), energy=0.0, radius=0.10)
+    create_aimed_spot("LowerDoor_RaySpot", (-0.35, -0.94, 2.45), (-0.35, -3.2, 0.35), spot_deg=44.0, blend=0.38, color=(1.0, 0.72, 0.36), energy=0.0, radius=0.08)
+    create_aimed_spot("Terrace_Pier_Spot_L", (1.58, -3.72, 2.86), (2.45, -4.25, 0.35), spot_deg=38.0, blend=0.32, color=(1.0, 0.70, 0.34), energy=0.0, radius=0.07)
+    create_aimed_spot("Terrace_Pier_Spot_R", (6.95, -3.72, 2.86), (5.55, -4.15, 0.35), spot_deg=38.0, blend=0.32, color=(1.0, 0.70, 0.34), energy=0.0, radius=0.07)
+    create_aimed_spot("Garden_Accent_Spot", (-4.1, -4.6, 3.8), (-4.4, -3.4, 0.9), spot_deg=46.0, blend=0.45, color=(1.0, 0.76, 0.42), energy=0.0, radius=0.14)
+
+    # Bounding scatter volume kept ahead of camera (y = -12.8..+10.2) so shadows stay ultra-crisp!
+    bm_v = bmesh.new()
+    bmesh.ops.create_cube(bm_v, size=1.0)
+    vm = bpy.data.meshes.new("Shillong_Mist_Volume")
+    bm_v.to_mesh(vm)
+    bm_v.free()
+    m_vol = bpy.data.materials.new("Shillong_Mist_Mat")
+    m_vol.use_nodes = True
+    vnt = m_vol.node_tree
+    vnt.nodes.clear()
+    vout = vnt.nodes.new("ShaderNodeOutputMaterial")
+    vp = vnt.nodes.new("ShaderNodeVolumePrincipled")
+    vp.name = "Mist_Volume"
+    vp.inputs["Color"].default_value = (0.86, 0.91, 0.98, 1.0)
+    vp.inputs["Density"].default_value = 0.008
+    vp.inputs["Anisotropy"].default_value = 0.62
+    vnt.links.new(vp.outputs[0], vout.inputs["Volume"])
+    vm.materials.append(m_vol)
+    vobj = bpy.data.objects.new("Shillong_Mist_Volume", vm)
+    vobj.location = (1.0, -1.3, 5.4)
+    vobj.scale = (34.0, 23.0, 12.0)
+    vobj.display_type = "BOUNDS"
+    link_obj(vobj, c_env)
+    mats["mist_volume"] = m_vol
+
+    # 9. BLENDER 5.2 COMPOSITOR BLOOM (photographic sunlight & lantern glow)
+    try:
+        sc = bpy.context.scene
+        ctree = bpy.data.node_groups.new("Avana_Comp", "CompositorNodeTree")
+        if not any(s.in_out == "OUTPUT" for s in ctree.interface.items_tree if s.item_type == "SOCKET"):
+            ctree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        rl = ctree.nodes.new("CompositorNodeRLayers")
+        gl = ctree.nodes.new("CompositorNodeGlare")
+        gl.inputs["Type"].default_value = "Bloom"
+        gl.inputs["Quality"].default_value = "High"
+        gl.inputs["Threshold"].default_value = 1.15
+        gl.inputs["Strength"].default_value = 0.22
+        gl.inputs["Size"].default_value = 0.58
+        gout = ctree.nodes.new("NodeGroupOutput")
+        ctree.links.new(gl.inputs["Image"], rl.outputs["Image"])
+        ctree.links.new(gout.inputs[0], gl.outputs["Image"])
+        sc.compositing_node_group = ctree
+        sc.render.use_compositing = True
+    except Exception as exc:
+        print(f"COMPOSITOR_SKIPPED: {exc}")
+
     return mats, sky_w, bg_w, c_lights
 
 
 def apply_mood(mood, sky_w, bg_w, c_lights, mats=None):
     scene = bpy.context.scene
     curtain_emit = 0.0
-    if mood == "morning":
-        curtain_emit = 0.0
-        sky_w.sun_elevation = math.radians(42.0)
-        sky_w.sun_rotation = math.radians(142.0)
-        sky_w.air_density = 0.92
-        sky_w.aerosol_density = 0.45
-        bg_w.inputs["Strength"].default_value = 0.85
-        scene.view_settings.exposure = -0.95
-        for obj in c_lights.objects:
-            if obj.type == "LIGHT":
-                obj.data.energy = 110.0 if "IntLight" in obj.name else 30.0
-    elif mood == "golden":
-        curtain_emit = 0.18
-        sky_w.sun_elevation = math.radians(18.0)
-        sky_w.sun_rotation = math.radians(126.0)
-        sky_w.air_density = 1.35
-        sky_w.aerosol_density = 1.75
-        bg_w.inputs["Strength"].default_value = 0.90
-        scene.view_settings.exposure = -0.62
-        for obj in c_lights.objects:
-            if obj.type == "LIGHT":
-                obj.data.energy = 420.0 if "IntLight" in obj.name else 130.0
-    elif mood == "dusk":
-        curtain_emit = 1.45
-        sky_w.sun_elevation = math.radians(-2.2)
-        sky_w.sun_rotation = math.radians(115.0)
-        sky_w.air_density = 1.75
-        sky_w.aerosol_density = 1.5
-        bg_w.inputs["Strength"].default_value = 0.24
-        scene.view_settings.exposure = 0.25
-        for obj in c_lights.objects:
-            if obj.type == "LIGHT":
-                obj.data.energy = 1350.0 if "IntLight" in obj.name else 320.0
+    sconce_emit = 0.0
+    vol_density = 0.012
+    vol_aniso = 0.72
+    vol_color = (0.94, 0.95, 0.98, 1.0)
 
-    if mats and "curtain" in mats and mats["curtain"].node_tree:
-        princ = mats["curtain"].node_tree.nodes.get("Curtain_Princ")
-        if princ and "Emission Strength" in princ.inputs:
-            princ.inputs["Emission Strength"].default_value = curtain_emit
+    if mood == "day":
+        curtain_emit = 0.0
+        sconce_emit = 0.0
+        vol_density = 0.009
+        vol_aniso = 0.64
+        vol_color = (0.98, 0.94, 0.84, 1.0)
+        sky_w.sun_elevation = math.radians(22.0)
+        sky_w.sun_rotation = math.radians(136.0)
+        sky_w.air_density = 0.98
+        sky_w.aerosol_density = 0.75
+        bg_w.inputs["Strength"].default_value = 0.60
+        scene.view_settings.exposure = -1.04
+        for obj in c_lights.objects:
+            if obj.type != "LIGHT":
+                continue
+            if obj.name == "Sun_GodRays":
+                obj.data.energy = 165000.0
+            elif obj.name in ("Moon_RayCaster", "Porch_RaySpot", "LowerDoor_RaySpot", "Terrace_Pier_Spot_L", "Terrace_Pier_Spot_R", "Garden_Accent_Spot"):
+                obj.data.energy = 0.0
+            elif "IntLight" in obj.name:
+                obj.data.energy = 120.0
+            else:
+                obj.data.energy = 35.0
+    elif mood == "night":
+        curtain_emit = 1.85
+        sconce_emit = 18.0
+        vol_density = 0.022
+        vol_aniso = 0.60
+        vol_color = (0.76, 0.84, 0.98, 1.0)
+        sky_w.sun_elevation = math.radians(-8.5)
+        sky_w.sun_rotation = math.radians(118.0)
+        sky_w.air_density = 1.85
+        sky_w.aerosol_density = 1.4
+        bg_w.inputs["Strength"].default_value = 0.16
+        scene.view_settings.exposure = 0.36
+        for obj in c_lights.objects:
+            if obj.type != "LIGHT":
+                continue
+            if obj.name == "Sun_GodRays":
+                obj.data.energy = 0.0
+            elif obj.name == "Moon_RayCaster":
+                obj.data.energy = 48000.0
+            elif obj.name == "Porch_RaySpot":
+                obj.data.energy = 4600.0
+            elif obj.name == "LowerDoor_RaySpot":
+                obj.data.energy = 2100.0
+            elif obj.name in ("Terrace_Pier_Spot_L", "Terrace_Pier_Spot_R"):
+                obj.data.energy = 2400.0
+            elif obj.name == "Garden_Accent_Spot":
+                obj.data.energy = 900.0
+            elif "IntLight" in obj.name:
+                obj.data.energy = 1450.0
+            else:
+                obj.data.energy = 380.0
+
+    if mats:
+        if "curtain" in mats and mats["curtain"].node_tree:
+            princ = mats["curtain"].node_tree.nodes.get("Curtain_Princ")
+            if princ and "Emission Strength" in princ.inputs:
+                princ.inputs["Emission Strength"].default_value = curtain_emit
+        if "sconce_glass" in mats and mats["sconce_glass"].node_tree:
+            bsdf_sc = mats["sconce_glass"].node_tree.nodes.get("Principled BSDF")
+            if bsdf_sc and "Emission Strength" in bsdf_sc.inputs:
+                bsdf_sc.inputs["Emission Strength"].default_value = sconce_emit
+        if "mist_volume" in mats and mats["mist_volume"].node_tree:
+            vp = mats["mist_volume"].node_tree.nodes.get("Mist_Volume")
+            if vp:
+                vp.inputs["Density"].default_value = vol_density
+                vp.inputs["Anisotropy"].default_value = vol_aniso
+                vp.inputs["Color"].default_value = vol_color
 
 
 def main():
@@ -1346,33 +1661,34 @@ def main():
         return
 
     if args.mode == "lookdev":
-        for mood, frame in (("morning", 1), ("golden", 24), ("dusk", 38)):
+        for mood, frame in (("day", 12), ("night", 18)):
             apply_mood(mood, sky_w, bg_w, c_lights, mats)
             scene.frame_set(frame)
-            out_file = os.path.join(args.out, f"lookdev6_{mood}_f{frame:02d}.png")
+            out_file = os.path.join(args.out, f"lookdev_detail_{mood}.png")
             scene.render.filepath = out_file
             t0 = time.time()
             bpy.ops.render.render(write_still=True)
             print(f"RENDERED_LOOKDEV {mood} f{frame}: {time.time() - t0:.2f}s -> {out_file}")
-    elif args.mode == "stills":
-        for mood, frame in (("morning", 6), ("golden", 28), ("dusk", 40)):
+    elif args.mode == "posters":
+        for mood, frame in (("day", 14), ("night", 14)):
             apply_mood(mood, sky_w, bg_w, c_lights, mats)
             scene.frame_set(frame)
-            out_file = os.path.join(args.out, f"still-{mood}.png")
+            out_file = os.path.join(args.out, f"poster-{mood}.png")
             scene.render.filepath = out_file
             t0 = time.time()
             bpy.ops.render.render(write_still=True)
-            print(f"RENDERED_STILL {mood}: {time.time() - t0:.2f}s -> {out_file}")
-    elif args.mode == "sequence":
-        apply_mood("golden", sky_w, bg_w, c_lights, mats)
-        frames_dir = os.path.join(args.out, "frames")
+            print(f"RENDERED_POSTER {mood}: {time.time() - t0:.2f}s -> {out_file}")
+    elif args.mode in ("seq_day", "seq_night"):
+        mood = "day" if args.mode == "seq_day" else "night"
+        apply_mood(mood, sky_w, bg_w, c_lights, mats)
+        frames_dir = os.path.join(args.out, mood)
         os.makedirs(frames_dir, exist_ok=True)
-        for f in range(1, 49):
+        for f in range(1, 33):
             scene.frame_set(f)
             scene.render.filepath = os.path.join(frames_dir, f"frame_{f:02d}.png")
             t0 = time.time()
             bpy.ops.render.render(write_still=True)
-            print(f"FRAME {f:02d}/48: {time.time() - t0:.2f}s")
+            print(f"{mood.upper()} FRAME {f:02d}/32: {time.time() - t0:.2f}s")
 
 
 if __name__ == "__main__":

@@ -39,8 +39,8 @@ export function initPreloader(onReady) {
 
   const state = { pct: 0 };
   gsap.to(state, {
-    pct: 92,
-    duration: 0.75,
+    pct: 94,
+    duration: 0.35,
     ease: "power2.out",
     onUpdate: () => {
       const val = Math.round(state.pct);
@@ -53,11 +53,11 @@ export function initPreloader(onReady) {
     if (finished) return;
     finished = true;
     const elapsed = performance.now() - startTime;
-    const minWait = Math.max(0, 380 - elapsed);
+    const minWait = Math.max(0, 140 - elapsed);
     setTimeout(() => {
       gsap.to(state, {
         pct: 100,
-        duration: 0.22,
+        duration: 0.14,
         ease: "power2.out",
         onUpdate: () => {
           const val = Math.round(state.pct);
@@ -67,7 +67,7 @@ export function initPreloader(onReady) {
         onComplete: () => {
           gsap.to(preloader, {
             yPercent: -100,
-            duration: 0.75,
+            duration: 0.35,
             ease: "power4.inOut",
             onComplete: () => {
               preloader.style.display = "none";
@@ -92,7 +92,7 @@ export function initPreloader(onReady) {
 
   Promise.race([
     Promise.all(imgPromises),
-    new Promise((resolve) => setTimeout(resolve, 1400))
+    new Promise((resolve) => setTimeout(resolve, 900))
   ]).then(completePreloader);
 }
 

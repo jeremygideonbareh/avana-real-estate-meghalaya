@@ -22,9 +22,41 @@
       rel="stylesheet"
     />
 
-    <!-- Phosphor Icons Light/Regular/Fill -->
-    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
-    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+    <!-- Phosphor Icons Light/Regular/Fill (non-render-blocking preload) -->
+    <link
+      rel="preload"
+      as="style"
+      href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <link
+      rel="preload"
+      as="style"
+      href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+      <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+    </noscript>
+
+    <!-- Priority Hero Image Preloads (Responsive WebP) -->
+    <link
+      rel="preload"
+      as="image"
+      href="./assets/generated/hero-sky.webp"
+      imagesrcset="./assets/generated/hero-sky-sm.webp 780w, ./assets/generated/hero-sky.webp 1440w"
+      imagesizes="100vw"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="./assets/generated/hero-house-cutout.webp"
+      imagesrcset="./assets/generated/hero-house-cutout-sm.webp 780w, ./assets/generated/hero-house-cutout.webp 1376w"
+      imagesizes="(max-width: 767px) 132vw, 1220px"
+      fetchpriority="high"
+    />
 
     <!-- ES Module Import Map: GSAP 3.12, Lenis -->
     <script type="importmap">
@@ -132,27 +164,41 @@
       <section class="hero-runway" aria-label="Avana Real Estate Shillong Hero">
         <div class="hero-stage">
           <div class="hero-sky">
-            <img
-              src="./assets/generated/hero-sky.jpg"
-              alt="Shillong sunrise sky over Khasi Hills"
-              class="hero-sky-img"
-              data-hero-preload
-            />
+            <picture>
+              <source media="(max-width: 767px)" srcset="./assets/generated/hero-sky-sm.webp" type="image/webp" />
+              <img
+                src="./assets/generated/hero-sky.webp"
+                alt="Shillong sunrise sky over Khasi Hills"
+                class="hero-sky-img"
+                width="1440"
+                height="804"
+                fetchpriority="high"
+                decoding="async"
+                data-hero-preload
+              />
+            </picture>
           </div>
 
           <div class="hero-clouds" aria-hidden="true">
-            <img src="./assets/generated/hero-cloud.png" alt="" class="hero-cloud hero-cloud-left" />
-            <img src="./assets/generated/hero-cloud.png" alt="" class="hero-cloud hero-cloud-right" />
+            <img src="./assets/generated/hero-cloud.webp" alt="" class="hero-cloud hero-cloud-left" width="900" height="450" decoding="async" />
+            <img src="./assets/generated/hero-cloud.webp" alt="" class="hero-cloud hero-cloud-right" width="900" height="450" decoding="async" />
           </div>
 
           <div class="hero-house-wrap">
             <div class="hero-house-parallax">
-              <img
-                src="./assets/generated/hero-house-cutout.png"
-                alt="Contemporary Shillong hillside timber and stone bungalow"
-                class="hero-house-img"
-                data-hero-preload
-              />
+              <picture>
+                <source media="(max-width: 767px)" srcset="./assets/generated/hero-house-cutout-sm.webp" type="image/webp" />
+                <img
+                  src="./assets/generated/hero-house-cutout.webp"
+                  alt="Contemporary Shillong hillside timber and stone bungalow"
+                  class="hero-house-img"
+                  width="1376"
+                  height="768"
+                  fetchpriority="high"
+                  decoding="async"
+                  data-hero-preload
+                />
+              </picture>
             </div>
           </div>
 
@@ -197,7 +243,7 @@
                 </mask>
               </defs>
               <image
-                href="./assets/generated/hero-shillong-house.jpg"
+                href="./assets/generated/hero-shillong-house.webp"
                 x="0"
                 y="-110"
                 width="1200"
@@ -209,7 +255,7 @@
           </div>
 
           <div class="hero-mist" aria-hidden="true">
-            <img src="./assets/generated/hero-mist.png" alt="" class="hero-mist-img" />
+            <img src="./assets/generated/hero-mist.webp" alt="" class="hero-mist-img" width="1200" height="540" decoding="async" />
             <div class="hero-mist-fade"></div>
           </div>
 
@@ -296,29 +342,36 @@
       </section>
 
       <!-- ================================================================
-           4. PHOTOREALISTIC BLENDER CYCLES SHILLONG HERITAGE HOUSE FLYTHROUGH
+           4. PHOTOREALISTIC BLENDER CYCLES SHILLONG HERITAGE HOUSE (DAY / NIGHT VOLUMETRIC RAYS)
            ================================================================ -->
       <section id="villa-3d" class="villa-3d-section" aria-label="Photorealistic 3D Shillong Heritage Residence">
-        <div id="villa-3d-stage" class="villa-3d-stage" data-mood="golden">
+        <div id="villa-3d-stage" class="villa-3d-stage" data-mood="day">
           <canvas id="shillong-3d-canvas"></canvas>
 
           <div class="villa-3d-hud">
             <div class="villa-3d-top">
               <div class="villa-3d-badge-card">
-                <span class="eyebrow-pill" style="margin-bottom:0.65rem;">Blender Cycles · Shillong Heritage Study</span>
+                <span class="eyebrow-pill" style="margin-bottom:0.65rem;">Blender Cycles · Volumetric Light Rays</span>
                 <h2 style="margin:0; font-family:var(--font-display); font-size:clamp(1.35rem,2.4vw,1.95rem); line-height:1.12; letter-spacing:-0.025em;">
                   Assam-Type Pine &amp; Lime-Plaster Residence
                 </h2>
                 <p class="villa-3d-card-desc">
-                  Ray-traced CGI roofs, cast-concrete horseshoe balconies, terraced geranium gardens, and highland cedar shade built to match authentic Shillong residential architecture.
+                  Box-mapped Khasi masonry, weathered maroon CGI roofs, frosted sconces, and volumetric sunbeams &amp; moonlit lantern rays sculpted in Cycles.
                 </p>
               </div>
 
-              <div class="mood-switcher" role="group" aria-label="Cycles Lighting & Camera Mode">
-                <button type="button" class="mood-btn is-active" data-mood="flythrough">3D Flythrough</button>
-                <button type="button" class="mood-btn" data-mood="morning">Morning Mist</button>
-                <button type="button" class="mood-btn" data-mood="golden">Golden Hour</button>
-                <button type="button" class="mood-btn" data-mood="dusk">Shillong Dusk</button>
+              <div class="day-night-wrap">
+                <div class="mood-switcher day-night-toggle" role="group" aria-label="Toggle Day and Night Lighting">
+                  <button type="button" class="mood-btn time-btn is-active" data-time="day" aria-pressed="true">
+                    <i class="ph-fill ph-sun" aria-hidden="true"></i>
+                    <span>Day Sun Rays</span>
+                  </button>
+                  <button type="button" class="mood-btn time-btn" data-time="night" aria-pressed="false">
+                    <i class="ph-fill ph-moon-stars" aria-hidden="true"></i>
+                    <span>Night Lights</span>
+                  </button>
+                </div>
+                <span class="time-status-pill" id="villa-3d-status">Cycles Day · Scroll to Orbit</span>
               </div>
             </div>
 

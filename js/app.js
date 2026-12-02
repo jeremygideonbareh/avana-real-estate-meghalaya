@@ -48,7 +48,7 @@ function renderTrendingLocations() {
         <article class="bezel-outer loc-card" data-loc-card="${loc.id}">
           <div class="bezel-inner">
             <div class="loc-media">
-              <img src="${loc.heroImage}" alt="${loc.name} Shillong real estate" loading="lazy" />
+              <img src="${loc.heroImage}" alt="${loc.name} Shillong real estate" width="900" height="560" loading="lazy" decoding="async" />
               <span class="loc-rank-badge ${isTop ? "is-top" : ""}">
                 <i class="ph ph-trend-up"></i>
                 ${isTop ? `#01 Most Trending` : `#${rankNum} Trending`}
@@ -235,7 +235,7 @@ function renderProperties() {
         <article class="bezel-outer property-card ${isFeatured ? "is-featured" : ""}" data-prop-card="${p.id}">
           <div class="bezel-inner prop-inner">
             <div class="prop-media">
-              <img src="${p.cardImage || p.igPosterImage}" alt="${p.title} — ${p.locationLabel}" loading="lazy" />
+              <img src="${p.cardImage || p.igPosterImage}" alt="${p.title} — ${p.locationLabel}" width="760" height="475" loading="lazy" decoding="async" />
               <div class="prop-badges-top">
                 <span class="prop-badge ${p.urgent ? "is-urgent" : ""}">
                   ${p.urgent ? "Urgent Direct Sale" : p.categoryLabel}
