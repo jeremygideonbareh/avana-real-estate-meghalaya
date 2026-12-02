@@ -14,7 +14,7 @@ const MOODS = {
   morning: {
     skyHex: 0xcfe4f5,
     fogHex: 0xdce9f2,
-    fogDensity: 0.015,
+    fogDensity: 0.013,
     sunColor: 0xfff5e4,
     sunIntensity: 3.1,
     sunPos: [18, 22, 16],
@@ -22,33 +22,36 @@ const MOODS = {
     hemiGround: 0x455942,
     hemiIntensity: 0.85,
     interiorIntensity: 18,
+    emissiveBoost: 1.05,
     exposure: 1.05
   },
   golden: {
-    skyHex: 0xe6c7ad,
-    fogHex: 0xe6cdb8,
-    fogDensity: 0.013,
-    sunColor: 0xffbe7b,
-    sunIntensity: 3.4,
-    sunPos: [-22, 11, 18],
+    skyHex: 0xe8c19e,
+    fogHex: 0xe6c8ae,
+    fogDensity: 0.012,
+    sunColor: 0xffb368,
+    sunIntensity: 3.5,
+    sunPos: [-22, 10, 18],
     hemiSky: 0xffdfc2,
     hemiGround: 0x3b4834,
     hemiIntensity: 0.72,
-    interiorIntensity: 36,
+    interiorIntensity: 42,
+    emissiveBoost: 1.65,
     exposure: 1.08
   },
   dusk: {
-    skyHex: 0x16242b,
-    fogHex: 0x1d2d34,
-    fogDensity: 0.018,
-    sunColor: 0x7aa4d6,
-    sunIntensity: 1.25,
+    skyHex: 0x0e1924,
+    fogHex: 0x152430,
+    fogDensity: 0.017,
+    sunColor: 0x6f9ad4,
+    sunIntensity: 0.85,
     sunPos: [-16, 14, -14],
-    hemiSky: 0x354f63,
-    hemiGround: 0x18211b,
-    hemiIntensity: 0.45,
-    interiorIntensity: 68,
-    exposure: 1.15
+    hemiSky: 0x264059,
+    hemiGround: 0x121b16,
+    hemiIntensity: 0.32,
+    interiorIntensity: 95,
+    emissiveBoost: 2.8,
+    exposure: 1.18
   }
 };
 
@@ -92,12 +95,12 @@ export function initShillong3D() {
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(
-    isMobile ? 48 : 38,
+    isMobile ? 52 : 39,
     stage.clientWidth / Math.max(1, stage.clientHeight),
     0.2,
     180
   );
-  camera.position.set(16, 8.5, 19);
+  camera.position.set(18.5, 9.2, 22.0);
 
   // Lighting setup
   const hemi = new THREE.HemisphereLight(
@@ -111,12 +114,12 @@ export function initShillong3D() {
   sun.position.set(...MOODS.morning.sunPos);
   sun.castShadow = true;
   sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
-  sun.shadow.camera.left = -22;
-  sun.shadow.camera.right = 22;
-  sun.shadow.camera.top = 18;
-  sun.shadow.camera.bottom = -18;
+  sun.shadow.camera.left = -24;
+  sun.shadow.camera.right = 24;
+  sun.shadow.camera.top = 20;
+  sun.shadow.camera.bottom = -20;
   sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 70;
+  sun.shadow.camera.far = 75;
   sun.shadow.normalBias = 0.025;
   sun.shadow.bias = -0.0001;
   scene.add(sun);
@@ -188,8 +191,8 @@ export function initShillong3D() {
 
   const warmInteriorMat = new THREE.MeshStandardMaterial({
     color: 0xffe4b8,
-    emissive: 0xffb86b,
-    emissiveIntensity: 1.15,
+    emissive: 0xffb35c,
+    emissiveIntensity: MOODS.morning.emissiveBoost,
     roughness: 0.9
   });
 
@@ -206,7 +209,6 @@ export function initShillong3D() {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
     const dist = Math.hypot(x, z);
-    // Flat terraced buildable pad around center (r < 9), gentle Khasi hills rising in back & dropping in front
     let y = 0;
     if (dist > 8.5) {
       const slopeFactor = Math.min(1, (dist - 8.5) / 22);
@@ -237,7 +239,6 @@ export function initShillong3D() {
   const villa = new THREE.Group();
   scene.add(villa);
 
-  // Dressed Khasi Stone Plinth & Stepped Approach
   const mainPlinth = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.15, 7.6), stoneMat);
   mainPlinth.position.set(0, 0.55, 0);
   mainPlinth.castShadow = true;
@@ -250,7 +251,6 @@ export function initShillong3D() {
   deckPlinth.receiveShadow = true;
   villa.add(deckPlinth);
 
-  // Stepped garden path stones
   for (let s = 0; s < 4; s++) {
     const step = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 0.65), stoneMat);
     step.position.set(0, 0.06 + (3 - s) * 0.1, 6.7 + s * 0.72);
@@ -259,16 +259,13 @@ export function initShillong3D() {
     villa.add(step);
   }
 
-  // Timber Veranda Deck Floor
   const deckWood = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.14, 2.9), pineMat);
   deckWood.position.set(0, 1.15, 4.65);
   deckWood.castShadow = true;
   deckWood.receiveShadow = true;
   villa.add(deckWood);
 
-  // Glass & steel deck balustrade
-  const railPostsX = [-5.9, -3.9, -1.9, 1.9, 3.9, 5.9];
-  railPostsX.forEach((px) => {
+  [-5.9, -3.9, -1.9, 1.9, 3.9, 5.9].forEach((px) => {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), steelMat);
     post.position.set(px, 1.65, 5.95);
     post.castShadow = true;
@@ -284,7 +281,6 @@ export function initShillong3D() {
   glassRailRight.position.x = 3.9;
   villa.add(glassRailLeft, glassRailRight);
 
-  // Main Ground & Upper Storey Core (Plaster + Pine + Glowing Interior)
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(10.6, 4.4, 0.45), plasterMat);
   backWall.position.set(0, 3.3, -3.1);
   backWall.castShadow = true;
@@ -303,7 +299,6 @@ export function initShillong3D() {
   sideWallRight.receiveShadow = true;
   villa.add(sideWallRight);
 
-  // Warm illuminated interior backdrop & floor slab
   const interiorBack = new THREE.Mesh(new THREE.PlaneGeometry(9.9, 4.1), warmInteriorMat);
   interiorBack.position.set(0, 3.25, -2.82);
   villa.add(interiorBack);
@@ -312,14 +307,11 @@ export function initShillong3D() {
   upperMezzanine.position.set(0, 3.35, -0.35);
   villa.add(upperMezzanine);
 
-  // Front Floor-to-Ceiling Black-Mullioned Glass Facade
   const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(9.9, 4.25, 0.08), glassMat);
   frontGlass.position.set(0, 3.25, 3.05);
   villa.add(frontGlass);
 
-  // Structural Timber Veranda Columns + Horizontal Transoms
-  const colPositions = [-5.0, -1.75, 1.75, 5.0];
-  colPositions.forEach((cx) => {
+  [-5.0, -1.75, 1.75, 5.0].forEach((cx) => {
     const timberCol = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.5, 0.24), pineMat);
     timberCol.position.set(cx, 3.35, 3.35);
     timberCol.castShadow = true;
@@ -331,7 +323,6 @@ export function initShillong3D() {
     villa.add(outerVerandaCol);
   });
 
-  // Window mullions
   for (let mx = -4.95; mx <= 5.0; mx += 1.65) {
     const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.07, 4.3, 0.12), steelMat);
     mullion.position.set(mx, 3.25, 3.07);
@@ -343,7 +334,6 @@ export function initShillong3D() {
     villa.add(transom);
   });
 
-  // Dressed Stone Fireplace Chimney Stack (Signature Shillong Hill Villa detail)
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.35, 8.2, 1.35), stoneMat);
   chimney.position.set(-4.35, 4.1, -1.8);
   chimney.castShadow = true;
@@ -354,7 +344,6 @@ export function initShillong3D() {
   chimneyCap.position.set(-4.35, 8.25, -1.8);
   villa.add(chimneyCap);
 
-  // Authentic Pitched Gable Standing-Seam Roof (Main Wing + Overhanging Eaves)
   function buildPitchedRoof(width, depth, ridgeHeight, eaveThick = 0.22) {
     const group = new THREE.Group();
     const halfD = depth / 2;
@@ -373,7 +362,6 @@ export function initShillong3D() {
     backSlope.castShadow = true;
     backSlope.receiveShadow = true;
 
-    // Warm pinewood soffits beneath eaves
     const soffitFront = new THREE.Mesh(new THREE.BoxGeometry(width - 0.12, 0.08, slopeLen - 0.1), pineMat);
     soffitFront.position.set(0, ridgeHeight / 2 - 0.12, halfD / 2);
     soffitFront.rotation.x = angle;
@@ -382,11 +370,9 @@ export function initShillong3D() {
     soffitBack.position.set(0, ridgeHeight / 2 - 0.12, -halfD / 2);
     soffitBack.rotation.x = -angle;
 
-    // Ridge beam cap
     const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.18, 0.28), steelMat);
     ridgeCap.position.set(0, ridgeHeight + 0.04, 0);
 
-    // Standing-seam roof ribs
     const ribCount = Math.floor(width / 0.85);
     for (let i = 0; i <= ribCount; i++) {
       const rx = -width / 2 + 0.25 + (i * (width - 0.5)) / ribCount;
@@ -399,7 +385,6 @@ export function initShillong3D() {
       group.add(fRib, bRib);
     }
 
-    // Gable triangular end walls
     const gableShape = new THREE.Shape();
     gableShape.moveTo(-halfD * 0.78, 0);
     gableShape.lineTo(0, ridgeHeight * 0.84);
@@ -421,7 +406,6 @@ export function initShillong3D() {
   mainRoof.position.set(0, 5.42, 0.9);
   villa.add(mainRoof);
 
-  // Secondary Side Study / Guest Wing (Asymmetrical Assam-Type Bungalow massing)
   const wingBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.6, 5.2), stoneMat);
   wingBase.position.set(6.9, 1.8, -0.6);
   wingBase.castShadow = true;
@@ -439,16 +423,15 @@ export function initShillong3D() {
   wingRoof.position.set(6.9, 3.58, -0.4);
   villa.add(wingRoof);
 
-  // Warm Interior & Veranda Point Lights (candela scaled for physical decay)
-  const interiorLightA = new THREE.PointLight(0xffba6b, MOODS.morning.interiorIntensity, 16, 2);
+  const interiorLightA = new THREE.PointLight(0xffba6b, MOODS.morning.interiorIntensity, 18, 2);
   interiorLightA.position.set(-2.2, 3.2, 1.2);
-  const interiorLightB = new THREE.PointLight(0xffba6b, MOODS.morning.interiorIntensity, 16, 2);
+  const interiorLightB = new THREE.PointLight(0xffba6b, MOODS.morning.interiorIntensity, 18, 2);
   interiorLightB.position.set(2.2, 3.2, 1.2);
-  const verandaLight = new THREE.PointLight(0xffcf8b, MOODS.morning.interiorIntensity * 0.65, 14, 2);
+  const verandaLight = new THREE.PointLight(0xffcf8b, MOODS.morning.interiorIntensity * 0.65, 16, 2);
   verandaLight.position.set(0, 3.1, 4.6);
   villa.add(interiorLightA, interiorLightB, verandaLight);
 
-  // 3. Khasi Pine Grove (InstancedMesh — trunks + 3 canopy tiers)
+  // 3. Khasi Pine Grove (InstancedMesh)
   const treePositions = [];
   const rngSeed = (n) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -456,11 +439,10 @@ export function initShillong3D() {
   };
   for (let i = 0; i < 48; i++) {
     const angle = rngSeed(i + 1) * Math.PI * 2;
-    const radius = 11.5 + rngSeed(i + 20) * 24;
+    const radius = 12.0 + rngSeed(i + 20) * 24;
     const tx = Math.cos(angle) * radius;
     const tz = Math.sin(angle) * radius;
-    // Keep front camera sightlines open
-    if (tz > 6 && Math.abs(tx) < 11) continue;
+    if (tz > 5.5 && Math.abs(tx) < 12.5) continue;
     const ty =
       Math.sin(tx * 0.14) * Math.cos(tz * 0.12) * 2.8 * Math.min(1, (radius - 8.5) / 22) +
       (tz < -4 ? Math.abs(tz + 4) * 0.18 * Math.min(1, (radius - 8.5) / 22) : 0);
@@ -533,7 +515,7 @@ export function initShillong3D() {
       new THREE.SpriteMaterial({
         map: mistTex,
         transparent: true,
-        opacity: 0.38,
+        opacity: 0.34,
         depthWrite: false
       })
     );
@@ -543,16 +525,16 @@ export function initShillong3D() {
     mistSprites.push({ sp, baseX: sp.position.x, speed: 0.15 + (i % 3) * 0.08 });
   }
 
-  // Scroll-Driven Camera Curve (3 architectural beats)
+  // Wider architectural framing across all 3 beats (never clips roof or crops into glass)
   const camCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(15.5, 7.6, 18.5), // Beat 1: Khasi ridge approach
-    new THREE.Vector3(5.2, 3.6, 13.8),  // Beat 2: Timber veranda & stone plinth close-up
-    new THREE.Vector3(-12.5, 5.4, 15.2) // Beat 3: Panoramic hillside plot sweep
+    new THREE.Vector3(18.5, 9.2, 22.0),  // Beat 1: Full Khasi ridge & pitched gable silhouette
+    new THREE.Vector3(7.5, 4.8, 18.2),   // Beat 2: Three-quarter timber veranda & stone plinth
+    new THREE.Vector3(-15.5, 6.8, 19.5)  // Beat 3: Sweeping opposite hillside plot panorama
   ]);
   const targetCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.5, 2.8, 0),
-    new THREE.Vector3(0.0, 2.7, 1.5),
-    new THREE.Vector3(0.5, 2.9, 0.2)
+    new THREE.Vector3(0.8, 2.9, 0.2),
+    new THREE.Vector3(0.4, 2.7, 1.0),
+    new THREE.Vector3(0.8, 2.9, 0.2)
   ]);
 
   const scrollState = { progress: 0 };
@@ -561,8 +543,8 @@ export function initShillong3D() {
   if (window.matchMedia("(pointer: fine)").matches) {
     stage.addEventListener("pointermove", (e) => {
       const rect = stage.getBoundingClientRect();
-      pointerOffset.tx = ((e.clientX - rect.left) / rect.width - 0.5) * 2.2;
-      pointerOffset.ty = ((e.clientY - rect.top) / rect.height - 0.5) * -1.1;
+      pointerOffset.tx = ((e.clientX - rect.left) / rect.width - 0.5) * 2.0;
+      pointerOffset.ty = ((e.clientY - rect.top) / rect.height - 0.5) * -1.0;
     });
   }
 
@@ -574,60 +556,92 @@ export function initShillong3D() {
     });
   }
 
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!prefersReduced) {
-    gsap.to(scrollState, {
-      progress: 1,
-      ease: "none",
-      scrollTrigger: {
-        id: "villa-3d-scrub",
-        trigger: section,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: 1.05,
-        onUpdate: (self) => syncBeatUI(self.progress)
-      }
-    });
-  } else {
-    scrollState.progress = 0.45;
-    syncBeatUI(0.45);
-  }
+  gsap.to(scrollState, {
+    progress: 1,
+    ease: "none",
+    scrollTrigger: {
+      id: "villa-3d-scrub",
+      trigger: section,
+      start: "top top",
+      end: "bottom bottom",
+      scrub: 0.95,
+      onUpdate: (self) => syncBeatUI(self.progress)
+    }
+  });
 
-  // Lighting Mood Toggle (Morning Mist / Golden Hour / Shillong Dusk)
+  // Reliable Color-interpolated Lighting Mood Toggle (Morning Mist / Golden Hour / Shillong Dusk)
   const moodBtns = document.querySelectorAll("[data-mood]");
+  let activeMoodKey = "morning";
+  let moodTween = null;
+
   moodBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-mood");
-      const m = MOODS[key];
-      if (!m) return;
+      const targetMood = MOODS[key];
+      if (!targetMood || key === activeMoodKey) return;
+
       moodBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
-
-      const skyCol = new THREE.Color(m.skyHex);
-      const fogCol = new THREE.Color(m.fogHex);
-      const sunCol = new THREE.Color(m.sunColor);
-
-      gsap.to(scene.background, { r: skyCol.r, g: skyCol.g, b: skyCol.b, duration: 1.1 });
-      gsap.to(scene.fog.color, { r: fogCol.r, g: fogCol.g, b: fogCol.b, duration: 1.1 });
-      gsap.to(scene.fog, { density: m.fogDensity, duration: 1.1 });
-      gsap.to(sun.color, { r: sunCol.r, g: sunCol.g, b: sunCol.b, duration: 1.1 });
-      gsap.to(sun, { intensity: m.sunIntensity, duration: 1.1 });
-      gsap.to(sun.position, { x: m.sunPos[0], y: m.sunPos[1], z: m.sunPos[2], duration: 1.2 });
-      gsap.to(hemi, { intensity: m.hemiIntensity, duration: 1.1 });
-      gsap.to(interiorLightA, { intensity: m.interiorIntensity, duration: 1.1 });
-      gsap.to(interiorLightB, { intensity: m.interiorIntensity, duration: 1.1 });
-      gsap.to(verandaLight, { intensity: m.interiorIntensity * 0.65, duration: 1.1 });
-      gsap.to(renderer, { toneMappingExposure: m.exposure, duration: 1.1 });
       stage.dataset.mood = key;
+
+      const startSky = scene.background.clone();
+      const endSky = new THREE.Color(targetMood.skyHex);
+      const startFog = scene.fog.color.clone();
+      const endFog = new THREE.Color(targetMood.fogHex);
+      const startSunCol = sun.color.clone();
+      const endSunCol = new THREE.Color(targetMood.sunColor);
+
+      const startHemiSky = hemi.color.clone();
+      const endHemiSky = new THREE.Color(targetMood.hemiSky);
+      const startHemiGround = hemi.groundColor.clone();
+      const endHemiGround = new THREE.Color(targetMood.hemiGround);
+
+      const startFogDen = scene.fog.density;
+      const startSunInt = sun.intensity;
+      const startSunPos = sun.position.clone();
+      const endSunPos = new THREE.Vector3(...targetMood.sunPos);
+      const startHemiInt = hemi.intensity;
+      const startIntLight = interiorLightA.intensity;
+      const startEmissive = warmInteriorMat.emissiveIntensity;
+      const startExposure = renderer.toneMappingExposure;
+
+      if (moodTween) moodTween.kill();
+      const mix = { t: 0 };
+      moodTween = gsap.to(mix, {
+        t: 1,
+        duration: 0.95,
+        ease: "power2.inOut",
+        onUpdate: () => {
+          const k = mix.t;
+          scene.background.lerpColors(startSky, endSky, k);
+          scene.fog.color.lerpColors(startFog, endFog, k);
+          scene.fog.density = THREE.MathUtils.lerp(startFogDen, targetMood.fogDensity, k);
+          sun.color.lerpColors(startSunCol, endSunCol, k);
+          sun.intensity = THREE.MathUtils.lerp(startSunInt, targetMood.sunIntensity, k);
+          sun.position.lerpVectors(startSunPos, endSunPos, k);
+          hemi.color.lerpColors(startHemiSky, endHemiSky, k);
+          hemi.groundColor.lerpColors(startHemiGround, endHemiGround, k);
+          hemi.intensity = THREE.MathUtils.lerp(startHemiInt, targetMood.hemiIntensity, k);
+
+          const curLight = THREE.MathUtils.lerp(startIntLight, targetMood.interiorIntensity, k);
+          interiorLightA.intensity = curLight;
+          interiorLightB.intensity = curLight;
+          verandaLight.intensity = curLight * 0.65;
+          warmInteriorMat.emissiveIntensity = THREE.MathUtils.lerp(startEmissive, targetMood.emissiveBoost, k);
+          renderer.toneMappingExposure = THREE.MathUtils.lerp(startExposure, targetMood.exposure, k);
+        }
+      });
+
+      activeMoodKey = key;
     });
   });
 
-  // Pause render loop when offscreen for max scroll performance
+  // Pause render loop only when section is completely outside viewport
   let isVisible = true;
   const observer = new IntersectionObserver(
     (entries) => {
       isVisible = entries[0]?.isIntersecting ?? true;
     },
-    { threshold: 0.02 }
+    { threshold: 0.01 }
   );
   observer.observe(section);
 
@@ -635,7 +649,7 @@ export function initShillong3D() {
     const w = stage.clientWidth;
     const h = Math.max(1, stage.clientHeight);
     camera.aspect = w / h;
-    camera.fov = w < 768 ? 48 : 38;
+    camera.fov = w < 768 ? 52 : 39;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   };
@@ -666,7 +680,6 @@ export function initShillong3D() {
     );
     camera.lookAt(camTarget);
 
-    // Subtle atmospheric drift on valley mist sprites
     for (const item of mistSprites) {
       item.sp.position.x = item.baseX + Math.sin(t * item.speed) * 2.4;
     }

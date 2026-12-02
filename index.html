@@ -8,6 +8,11 @@
       name="description"
       content="Explore verified plots, hillside villas, and commercial land across New Shillong, Umsawli, Umpling, Mawkhanu, Upper Shillong, and Laitkor with Avana Real Estate."
     />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23143628'/%3E%3Cpath d='M12 35L32 17L52 35M20 31V47H44V31' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
 
     <!-- Typography: Outfit + Plus Jakarta Sans + JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -80,7 +85,7 @@
             href="https://wa.me/918414085462?text=Hello%20Avana%20Real%20Estate%2C%20I%20would%20like%20assistance%20exploring%20properties%20in%20Shillong."
             target="_blank"
             rel="noopener noreferrer"
-            class="btn-pill"
+            class="btn-pill header-wa-cta"
           >
             WhatsApp Desk
             <span class="btn-pill-icon"><i class="ph ph-arrow-up-right"></i></span>
@@ -106,8 +111,19 @@
       <a href="#properties" class="mobile-menu-link" data-scroll-to="#properties">Verified Properties</a>
       <a href="#villa-3d" class="mobile-menu-link" data-scroll-to="#villa-3d">3D Shillong Villa</a>
       <a href="#concierge" class="mobile-menu-link" data-scroll-to="#concierge">WhatsApp Concierge</a>
-      <div style="margin-top:2rem; color:rgba(255,255,255,0.68); font-size:0.9rem;">
-        Constan Shullai · +91 84140 85462 · @avana_realestate_meghalaya
+      <div style="margin-top:2rem;">
+        <a
+          href="https://wa.me/918414085462?text=Hello%20Avana%20Real%20Estate%2C%20I%20would%20like%20assistance%20exploring%20properties%20in%20Shillong."
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-pill btn-pill-lg btn-pill-green"
+        >
+          WhatsApp Desk (+91 84140 85462)
+          <span class="btn-pill-icon"><i class="ph ph-whatsapp-logo"></i></span>
+        </a>
+      </div>
+      <div style="margin-top:1.25rem; color:rgba(255,255,255,0.68); font-size:0.88rem;">
+        Constan Shullai · @avana_realestate_meghalaya
       </div>
     </div>
 
@@ -117,7 +133,6 @@
            ================================================================ -->
       <section class="hero-runway" aria-label="Avana Real Estate Shillong Hero">
         <div class="hero-stage">
-          <!-- Sky Backdrop -->
           <div class="hero-sky">
             <img
               src="./assets/generated/hero-sky.jpg"
@@ -127,13 +142,11 @@
             />
           </div>
 
-          <!-- Parting Clouds -->
           <div class="hero-clouds" aria-hidden="true">
             <img src="./assets/generated/hero-cloud.png" alt="" class="hero-cloud hero-cloud-left" />
             <img src="./assets/generated/hero-cloud.png" alt="" class="hero-cloud hero-cloud-right" />
           </div>
 
-          <!-- Foreground Shillong Hillside Bungalow Cutout -->
           <div class="hero-house-wrap">
             <div class="hero-house-parallax">
               <img
@@ -145,7 +158,6 @@
             </div>
           </div>
 
-          <!-- Mid-scroll Outlined Wordmark -->
           <div class="hero-wordmark-layer hero-wordmark-outline" aria-hidden="true">
             <svg class="hero-wordmark-svg" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid meet">
               <text
@@ -166,7 +178,6 @@
             </svg>
           </div>
 
-          <!-- Photo-Masked Solid Composite Wordmark -->
           <div class="hero-wordmark-layer hero-wordmark-composite" aria-hidden="true">
             <svg class="hero-wordmark-svg" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMid meet">
               <defs>
@@ -199,13 +210,11 @@
             </svg>
           </div>
 
-          <!-- Rising Valley Mist Transition -->
           <div class="hero-mist" aria-hidden="true">
             <img src="./assets/generated/hero-mist.png" alt="" class="hero-mist-img" />
             <div class="hero-mist-fade"></div>
           </div>
 
-          <!-- Hero Copy & Primary CTA -->
           <div class="hero-content">
             <h1 class="hero-h1">
               <span class="hero-title-line"><span class="hero-title-word">Homes</span></span>
@@ -302,7 +311,7 @@
                 <h2 style="margin:0; font-family:var(--font-display); font-size:clamp(1.35rem,2.4vw,1.95rem); line-height:1.12; letter-spacing:-0.025em;">
                   Built for Shillong's Pine Ridges
                 </h2>
-                <p style="margin:0.45rem 0 0; font-size:0.86rem; color:var(--ink-muted);">
+                <p class="villa-3d-card-desc">
                   Pitched standing-seam roofs, oiled Shillong pinewood eaves, and dressed Khasi stone plinths crafted for highland terrain.
                 </p>
               </div>
@@ -343,7 +352,7 @@
           <span class="eyebrow-pill">Direct From @avana_realestate_meghalaya</span>
           <h2 class="section-heading">Verified Shillong Properties</h2>
           <p class="section-lead">
-            Inspect authentic square-footage, guide pricing, landmark distances, and original Instagram Reels — then book directly on WhatsApp.
+            Authentic listings with original Instagram photography, verified plot sizes, landmark proximity, and instant WhatsApp booking.
           </p>
 
           <div class="filter-dock">
@@ -438,7 +447,7 @@
                   </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+                <div class="concierge-inputs-row">
                   <div>
                     <label class="field-label" for="concierge-name">Your Name</label>
                     <input id="concierge-name" class="field-input" type="text" placeholder="Enter your name" />
@@ -488,7 +497,6 @@
             </div>
           </div>
 
-          <!-- 4-Step Meghalaya Guided Advisory -->
           <div class="process-grid">
             <div class="bezel-outer">
               <div class="bezel-inner process-core">
@@ -507,8 +515,8 @@
             <div class="bezel-outer">
               <div class="bezel-inner process-core">
                 <span class="process-num">STEP 03</span>
-                <h3 style="margin:0.45rem 0 0.35rem; font-family:var(--font-display); font-size:1.12rem;">Transparent Negotiation</h3>
-                <p style="margin:0; font-size:0.86rem; color:var(--ink-muted);">Clear per-sq-ft rates and direct guidance through Meghalaya land &amp; patta documentation.</p>
+                <h3 style="margin:0.45rem 0 0.35rem; font-family:var(--font-display); font-size:1.12rem;">Title &amp; Patta Guidance</h3>
+                <p style="margin:0; font-size:0.86rem; color:var(--ink-muted);">Clear guidance on Meghalaya Land Transfer Act eligibility, ADC patta, and rate clarity.</p>
               </div>
             </div>
             <div class="bezel-outer">

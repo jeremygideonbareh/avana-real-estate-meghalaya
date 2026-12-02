@@ -4,7 +4,6 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
-  AVANA_BRAND,
   LOCATIONS,
   PROPERTIES,
   ViewTracker,
@@ -221,11 +220,12 @@ function renderProperties() {
       const liveViews = ViewTracker.getPropertyViews(p.id);
       const waMsg = `Hi Avana Real Estate, I'm interested in "${p.title}" (${p.microLocation}, ${p.areaDisplay}, ${p.priceDisplay}) [Ref: ${p.shortcode}]. Please share site visit availability and details.`;
 
+      // Use clean real Avana Instagram photo where attractive, falling back gracefully on raw construction shots
       return `
         <article class="bezel-outer property-card ${isFeatured ? "is-featured" : ""}" data-prop-card="${p.id}">
           <div class="bezel-inner prop-inner">
             <div class="prop-media">
-              <img src="${p.coverImage}" alt="${p.title} in ${p.locationLabel}" loading="lazy" />
+              <img src="${p.cardImage || p.igPosterImage}" alt="${p.title} — ${p.locationLabel}" loading="lazy" />
               <div class="prop-badges-top">
                 <span class="prop-badge ${p.urgent ? "is-urgent" : ""}">
                   ${p.urgent ? "Urgent Direct Sale" : p.categoryLabel}
@@ -236,6 +236,9 @@ function renderProperties() {
               </div>
               <span class="prop-view-pill" data-prop-views="${p.id}">
                 <i class="ph ph-eye"></i> ${liveViews.toLocaleString("en-IN")}
+              </span>
+              <span class="prop-ig-tag">
+                <i class="ph ph-instagram-logo"></i> @avana IG
               </span>
             </div>
 
@@ -276,7 +279,6 @@ function renderProperties() {
     })
     .join("");
 
-  // Bind card actions
   grid.querySelectorAll("[data-open-prop]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-open-prop");
@@ -295,12 +297,11 @@ function renderProperties() {
     });
   });
 
-  // Subtle batched entrance animation
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     gsap.fromTo(
       grid.querySelectorAll(".property-card"),
-      { y: 26, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.55, stagger: 0.06, ease: "power3.out", overwrite: true }
+      { y: 24, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.5, stagger: 0.05, ease: "power3.out", overwrite: true }
     );
   }
   refreshScrollTriggers();
@@ -315,6 +316,21 @@ function openPropertyModal(propId) {
   ViewTracker.recordPropertyView(prop.id);
   updateLiveViewCounters();
   renderLocationChips();
+
+  const buildModalWaHref = () => {
+    const visitor = document.getElementById("visit-name")?.value.trim() || "Prospective Buyer";
+    const reqType = document.getElementById("visit-type")?.value || "Site Visit";
+    const sliderEl = document.getElementById("calc-sqft-range");
+    const chosenSqFt = sliderEl ? `${Number(sliderEl.value).toLocaleString("en-IN")} sq ft` : prop.areaDisplay;
+    const msg =
+      `Hello Avana Real Estate (Constan Shullai),\n` +
+      `Name: ${visitor}\n` +
+      `Request: ${reqType}\n` +
+      `Property: ${prop.title} (${prop.microLocation})\n` +
+      `Area Interest: ${chosenSqFt} | Guide Price: ${prop.priceDisplay}\n` +
+      `IG Ref: ${prop.reelUrl}`;
+    return buildWhatsAppUrl(msg);
+  };
 
   const calcBlock = prop.pricePerSqFt
     ? `
@@ -339,17 +355,22 @@ function openPropertyModal(propId) {
     <div class="modal-grid">
       <div class="modal-media-pane">
         <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-          <button type="button" class="filter-chip is-active" id="tab-editorial-img">Location Visual</button>
+          <button type="button" class="filter-chip is-active" id="tab-site-photo">Site Photograph</button>
           <button type="button" class="filter-chip" id="tab-ig-poster">Official IG Poster</button>
+          <button type="button" class="filter-chip" id="tab-editorial-img">Area Context</button>
         </div>
         <div class="modal-img-frame is-cover" id="modal-img-frame">
-          <img id="modal-main-img" src="${prop.coverImage}" alt="${prop.title}" />
+          <img id="modal-main-img" src="${prop.cardImage || prop.igPosterImage}" alt="${prop.title} site photograph" />
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; font-size:0.78rem; color:var(--ink-muted);">
           <span>Posted ${prop.postedDate} · ${prop.igLikes} IG likes</span>
           <a href="${prop.reelUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:700; text-decoration:none;">
             Watch Reel on Instagram <i class="ph ph-arrow-up-right"></i>
           </a>
+        </div>
+        <div style="padding:0.75rem 0.9rem; border-radius:12px; background:#ffffff; border:1px solid var(--border-hair); font-size:0.78rem; color:var(--ink-muted);">
+          <strong style="color:var(--ink); display:block; margin-bottom:0.2rem;">Meghalaya Buyer Clarity</strong>
+          Avana guides road access inspection, boundary demarcation, and local Meghalaya Transfer of Land / patta eligibility verification before commitment.
         </div>
       </div>
 
@@ -385,7 +406,7 @@ function openPropertyModal(propId) {
 
         ${calcBlock}
 
-        <form id="modal-visit-form" style="display:flex; flex-direction:column; gap:0.65rem; padding-top:0.5rem; border-top:1px solid var(--border-hair);">
+        <div id="modal-visit-form" style="display:flex; flex-direction:column; gap:0.65rem; padding-top:0.5rem; border-top:1px solid var(--border-hair);">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55rem;">
             <div>
               <label class="field-label" for="visit-name">Your Name</label>
@@ -400,62 +421,58 @@ function openPropertyModal(propId) {
               </select>
             </div>
           </div>
-          <button type="submit" class="btn-pill btn-pill-lg btn-pill-green" style="justify-content:space-between; width:100%;">
+          <a
+            id="modal-direct-wa"
+            href="${buildModalWaHref()}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-pill btn-pill-lg btn-pill-green"
+            style="justify-content:space-between; width:100%;"
+          >
             Book Directly on WhatsApp (+91 84140 85462)
             <span class="btn-pill-icon"><i class="ph ph-whatsapp-logo"></i></span>
-          </button>
-        </form>
+          </a>
+        </div>
       </div>
     </div>
   `;
 
-  // Wire image tabs
   const frame = document.getElementById("modal-img-frame");
   const mainImg = document.getElementById("modal-main-img");
+  const tabSite = document.getElementById("tab-site-photo");
   const tabEdit = document.getElementById("tab-editorial-img");
   const tabIg = document.getElementById("tab-ig-poster");
+  const waLink = document.getElementById("modal-direct-wa");
 
-  tabEdit?.addEventListener("click", () => {
-    tabEdit.classList.add("is-active");
-    tabIg?.classList.remove("is-active");
-    frame?.classList.add("is-cover");
-    if (mainImg) mainImg.src = prop.coverImage;
-  });
+  const setActiveMediaTab = (activeBtn, src, isCover) => {
+    [tabSite, tabIg, tabEdit].forEach((b) => b?.classList.toggle("is-active", b === activeBtn));
+    frame?.classList.toggle("is-cover", isCover);
+    if (mainImg) mainImg.src = src;
+  };
 
-  tabIg?.addEventListener("click", () => {
-    tabIg.classList.add("is-active");
-    tabEdit?.classList.remove("is-active");
-    frame?.classList.remove("is-cover");
-    if (mainImg) mainImg.src = prop.igPosterImage;
-  });
+  tabSite?.addEventListener("click", () => setActiveMediaTab(tabSite, prop.cardImage || prop.igPosterImage, true));
+  tabIg?.addEventListener("click", () => setActiveMediaTab(tabIg, prop.igPosterImage, false));
+  tabEdit?.addEventListener("click", () => setActiveMediaTab(tabEdit, prop.coverImage, true));
 
-  // Wire estimator slider
   const slider = document.getElementById("calc-sqft-range");
   const sqftVal = document.getElementById("calc-sqft-val");
   const totalVal = document.getElementById("calc-total-val");
+
+  const syncModalWa = () => {
+    if (waLink) waLink.href = buildModalWaHref();
+  };
+
   slider?.addEventListener("input", () => {
     const val = Number(slider.value);
     if (sqftVal) sqftVal.textContent = val.toLocaleString("en-IN");
     if (totalVal && prop.pricePerSqFt) {
       totalVal.textContent = formatIndianCurrency(val * prop.pricePerSqFt);
     }
+    syncModalWa();
   });
 
-  // Wire WhatsApp booking submit
-  document.getElementById("modal-visit-form")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const visitor = document.getElementById("visit-name")?.value.trim() || "Prospective Buyer";
-    const reqType = document.getElementById("visit-type")?.value || "Site Visit";
-    const chosenSqFt = slider ? `${Number(slider.value).toLocaleString("en-IN")} sq ft` : prop.areaDisplay;
-    const msg =
-      `Hello Avana Real Estate (Constan Shullai),\n` +
-      `Name: ${visitor}\n` +
-      `Request: ${reqType}\n` +
-      `Property: ${prop.title} (${prop.microLocation})\n` +
-      `Area Interest: ${chosenSqFt} | Guide Price: ${prop.priceDisplay}\n` +
-      `IG Ref: ${prop.reelUrl}`;
-    window.open(buildWhatsAppUrl(msg), "_blank", "noopener,noreferrer");
-  });
+  document.getElementById("visit-name")?.addEventListener("input", syncModalWa);
+  document.getElementById("visit-type")?.addEventListener("change", syncModalWa);
 
   document.getElementById("close-prop-modal")?.addEventListener("click", closePropertyModal);
   modal.classList.add("is-open");
@@ -491,7 +508,7 @@ function syncShortlistUI(ids = ShortlistStore.getIds()) {
       (p) => `
       <div style="display:flex; align-items:center; justify-content:space-between; gap:0.85rem; padding:0.75rem 0; border-bottom:1px solid var(--border-hair);">
         <div style="display:flex; align-items:center; gap:0.75rem;">
-          <img src="${p.coverImage}" alt="${p.title}" style="width:58px; height:44px; border-radius:10px; object-fit:cover;" />
+          <img src="${p.igPosterImage}" alt="${p.title}" style="width:58px; height:44px; border-radius:10px; object-fit:cover;" />
           <div>
             <div style="font-weight:700; font-size:0.9rem;">${p.title}</div>
             <div style="font-size:0.78rem; color:var(--ink-muted);">${p.locationLabel} · ${p.areaDisplay} · ${p.priceDisplay}</div>
@@ -585,7 +602,21 @@ function initConcierge() {
 }
 
 function initNavigationAndModals() {
-  // Smooth anchor scrolling
+  const hamBtn = document.getElementById("hamburger-btn");
+  const mobileMenu = document.getElementById("mobile-menu");
+
+  function closeMobileMenu() {
+    hamBtn?.classList.remove("is-open");
+    mobileMenu?.classList.remove("is-open");
+    hamBtn?.setAttribute("aria-expanded", "false");
+  }
+
+  hamBtn?.addEventListener("click", () => {
+    const isNowOpen = mobileMenu?.classList.toggle("is-open");
+    hamBtn.classList.toggle("is-open", Boolean(isNowOpen));
+    hamBtn.setAttribute("aria-expanded", String(Boolean(isNowOpen)));
+  });
+
   document.querySelectorAll("[data-scroll-to]").forEach((el) => {
     el.addEventListener("click", (e) => {
       const target = el.getAttribute("data-scroll-to");
@@ -596,27 +627,11 @@ function initNavigationAndModals() {
     });
   });
 
-  // Mobile menu toggle
-  const hamBtn = document.getElementById("hamburger-btn");
-  const mobileMenu = document.getElementById("mobile-menu");
-  function closeMobileMenu() {
-    hamBtn?.classList.remove("is-open");
-    mobileMenu?.classList.remove("is-open");
-    hamBtn?.setAttribute("aria-expanded", "false");
-  }
-  hamBtn?.addEventListener("click", () => {
-    const open = mobileMenu?.classList.toggle("is-open");
-    hamBtn.classList.toggle("is-open", open);
-    hamBtn.setAttribute("aria-expanded", String(Boolean(open)));
-  });
-
-  // Property modal backdrop close
   const propModal = document.getElementById("property-modal");
   propModal?.addEventListener("click", (e) => {
     if (e.target === propModal) closePropertyModal();
   });
 
-  // Shortlist modal open/close
   const shortlistModal = document.getElementById("shortlist-modal");
   document.getElementById("header-shortlist-btn")?.addEventListener("click", () => {
     syncShortlistUI();
@@ -642,7 +657,6 @@ function initNavigationAndModals() {
     }
   });
 
-  // Filter bar search, category & sort
   document.getElementById("property-search-input")?.addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
     renderProperties();
@@ -661,7 +675,6 @@ function initNavigationAndModals() {
     });
   });
 
-  // Footer quick location links
   document.querySelectorAll("[data-footer-loc]").forEach((link) => {
     link.addEventListener("click", (e) => {
       e.preventDefault();
@@ -676,7 +689,6 @@ function initNavigationAndModals() {
   });
 }
 
-// Boot Sequence (Strict top-to-bottom ScrollTrigger registration order)
 document.addEventListener("DOMContentLoaded", () => {
   renderTrendingLocations();
   renderLocationChips();

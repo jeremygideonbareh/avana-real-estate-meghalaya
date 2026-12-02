@@ -135,6 +135,7 @@ export const PROPERTIES = [
     baseViews: 2140,
     coverImage: "./assets/generated/shillong-umpling-villa.jpg",
     igPosterImage: "./assets/instagram/DgJQKVSywgL.jpg",
+    cardImage: "./assets/instagram/clean/DgJQKVSywgL.jpg",
     highlights: [
       "Ready-to-move two-storey residence with landscaped compound",
       "5,000 sq ft generous footprint in established Umpling zone",
@@ -167,6 +168,7 @@ export const PROPERTIES = [
     baseViews: 2520,
     coverImage: "./assets/generated/shillong-new-shillong-road.jpg",
     igPosterImage: "./assets/instagram/DgHK5lTRo2T.jpg",
+    cardImage: "./assets/instagram/clean/DgHK5lTRo2T.jpg",
     highlights: [
       "Direct frontage on Umsawli Main Road opposite District Session Judge",
       "24,000 sq ft expanse suited for villas, offices, or institutional builds",
@@ -199,6 +201,7 @@ export const PROPERTIES = [
     baseViews: 2340,
     coverImage: "./assets/generated/shillong-new-shillong-road.jpg",
     igPosterImage: "./assets/instagram/DgHF9O5RPci.jpg",
+    cardImage: "./assets/instagram/clean/DgHF9O5RPci.jpg",
     highlights: [
       "Adjacent to IIM Shillong and Martin Luther Christian University",
       "20,000 sq ft total land — flexible sub-plots available",
@@ -231,6 +234,7 @@ export const PROPERTIES = [
     baseViews: 1980,
     coverImage: "./assets/generated/shillong-umpling-villa.jpg",
     igPosterImage: "./assets/instagram/DgPhb95yoqK.jpg",
+    cardImage: "./assets/generated/shillong-new-shillong-road.jpg",
     highlights: [
       "New residential project actively rising near the New Secretariat",
       "Early-bird buyer access for layouts, specs, and payment milestones",
@@ -263,6 +267,7 @@ export const PROPERTIES = [
     baseViews: 1790,
     coverImage: "./assets/generated/shillong-umpling-villa.jpg",
     igPosterImage: "./assets/instagram/DgJe6CExxJH.jpg",
+    cardImage: "./assets/instagram/clean/DgJe6CExxJH.jpg",
     highlights: [
       "Over 8,000 sq ft directly facing Pynthor Main Road",
       "1 minute to Pynthor Market and BDW International School",
@@ -295,6 +300,7 @@ export const PROPERTIES = [
     baseViews: 1860,
     coverImage: "./assets/generated/shillong-stadium-corridor.jpg",
     igPosterImage: "./assets/instagram/DgJPpE_Ssvd.jpg",
+    cardImage: "./assets/instagram/clean/DgJPpE_Ssvd.jpg",
     highlights: [
       "Expansive 3-acre highland holding available whole or in custom plots",
       "Only 3 km from the landmark Mawkhanu New Football Stadium",
@@ -327,6 +333,7 @@ export const PROPERTIES = [
     baseViews: 1290,
     coverImage: "./assets/generated/shillong-stadium-corridor.jpg",
     igPosterImage: "./assets/instagram/DgGykicxgLP.jpg",
+    cardImage: "./assets/instagram/clean/DgGykicxgLP.jpg",
     highlights: [
       "6,000 sq ft overlooking sweeping Khasi valley ridges",
       "Direct access off Ummir Main Road, 7 minutes to Mawkhanu Stadium",
@@ -359,6 +366,7 @@ export const PROPERTIES = [
     baseViews: 1060,
     coverImage: "./assets/generated/shillong-stadium-corridor.jpg",
     igPosterImage: "./assets/instagram/DgGyLinR55b.jpg",
+    cardImage: "./assets/instagram/clean/DgGyLinR55b.jpg",
     highlights: [
       "6,000 sq ft along the newly widened Mawkhanu highway corridor",
       "Competitive ₹850/sq ft pricing with clear road frontage",
@@ -391,6 +399,7 @@ export const PROPERTIES = [
     baseViews: 1620,
     coverImage: "./assets/generated/shillong-new-shillong-road.jpg",
     igPosterImage: "./assets/instagram/DgbVMUbS5Gd.jpg",
+    cardImage: "./assets/instagram/clean/DgbVMUbS5Gd.jpg",
     highlights: [
       "20,000 sq ft lush green hillside estate available in carved plots",
       "Unbeatable ₹200/sq ft entry price just 1 km off the main road",
@@ -423,6 +432,7 @@ export const PROPERTIES = [
     baseViews: 1120,
     coverImage: "./assets/generated/shillong-new-shillong-road.jpg",
     igPosterImage: "./assets/instagram/DgJRWPCybkl.jpg",
+    cardImage: "./assets/instagram/clean/DgJRWPCybkl.jpg",
     highlights: [
       "5,000 sq ft adjacent to mature Khasi pine forest & paved approach",
       "2 minutes off the Mawkasiang main artery",
@@ -455,6 +465,7 @@ export const PROPERTIES = [
     baseViews: 940,
     coverImage: "./assets/generated/shillong-new-shillong-road.jpg",
     igPosterImage: "./assets/instagram/DgbVgt0SgLW.jpg",
+    cardImage: "./assets/instagram/clean/DgbVgt0SgLW.jpg",
     highlights: [
       "3,200 sq ft family home plot flanked by pine groves",
       "Close to Nazareth Hospital extension & ICFAI University campus",
@@ -487,6 +498,7 @@ export const PROPERTIES = [
     baseViews: 890,
     coverImage: "./assets/generated/shillong-upper-plateau.jpg",
     igPosterImage: "./assets/instagram/DgbU5qvyCkh.jpg",
+    cardImage: "./assets/instagram/clean/DgbU5qvyCkh.jpg",
     highlights: [
       "Accessible 2,645 sq ft residential starter plot (approx. ₹16.4 Lakh)",
       "10 minutes to New Secretariat, near Lavee's Pool House",
@@ -519,6 +531,7 @@ export const PROPERTIES = [
     baseViews: 980,
     coverImage: "./assets/generated/shillong-upper-plateau.jpg",
     igPosterImage: "./assets/instagram/DgbVUH4y7Re.jpg",
+    cardImage: "./assets/instagram/clean/DgbVUH4y7Re.jpg",
     highlights: [
       "Cleared and levelled 2,530 sq ft red-earth plot ready to build",
       "Located in tranquil Umlyngka Pdengshnong, Upper Shillong",
@@ -551,6 +564,7 @@ export const PROPERTIES = [
     baseViews: 910,
     coverImage: "./assets/generated/shillong-upper-plateau.jpg",
     igPosterImage: "./assets/instagram/DgJNPHSytDc.jpg",
+    cardImage: "./assets/instagram/clean/DgJNPHSytDc.jpg",
     highlights: [
       "Urgent sale (Kyrkieh) 1 minute from Laitkor Main Road",
       "2,600 sq ft terraced hillside plot behind Woodland Institute of Nursing",
