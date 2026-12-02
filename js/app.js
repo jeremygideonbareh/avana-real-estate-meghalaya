@@ -10,7 +10,7 @@ import {
   ShortlistStore,
   formatIndianCurrency,
   buildWhatsAppUrl
-} from "./data.js";
+} from "./data.js?v=20261202c";
 import {
   initPreloader,
   initGlobalScrollProgress,
@@ -21,8 +21,8 @@ import {
   initSectionChoreography,
   scrollToTarget,
   refreshScrollTriggers
-} from "./hero-scroll.js";
-import { initShillong3D } from "./shillong-3d.js";
+} from "./hero-scroll.js?v=20261202c";
+import { initShillong3D } from "./shillong-3d.js?v=20261202c";
 
 gsap.registerPlugin(ScrollTrigger);
 

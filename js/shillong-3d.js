@@ -10,12 +10,13 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 const TOTAL_FRAMES = 32;
+const CACHE_BUST = "?v=20261202c";
 const POSTERS = {
-  day: "./assets/cycles/poster-day.webp",
-  night: "./assets/cycles/poster-night.webp"
+  day: `./assets/cycles/poster-day.webp${CACHE_BUST}`,
+  night: `./assets/cycles/poster-night.webp${CACHE_BUST}`
 };
 const FRAME_URL = (mode, zeroIdx) =>
-  `./assets/cycles/${mode}/frame_${String(zeroIdx + 1).padStart(2, "0")}.webp`;
+  `./assets/cycles/${mode}/frame_${String(zeroIdx + 1).padStart(2, "0")}.webp${CACHE_BUST}`;
 
 export function initShillong3D() {
   const section = document.getElementById("showcase") || document.getElementById("villa-3d");

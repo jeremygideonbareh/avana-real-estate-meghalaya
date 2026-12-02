@@ -612,9 +612,10 @@ body::after {
 
 .hero-house-wrap {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   bottom: -1%;
-  transform: translateX(-50%);
   width: min(92vw, 1340px);
   max-height: 70vh;
   z-index: 4;
@@ -624,8 +625,10 @@ body::after {
 
 @media (max-width: 767px) {
   .hero-house-wrap {
-    left: 50%;
-    width: 126vw;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: 100vw;
     max-height: none;
     bottom: 0%;
   }
